@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sandton City — Unofficial Walkthrough Guide</title>
+  <meta name="description" content="Find shops, switch floors, and get the fastest walking route around Sandton City in 2D or 3D. Unofficial guide with sample data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">SC</div>
+      <div>
+        <h1>Sandton City</h1>
+        <p>Unofficial walkthrough guide</p>
+      </div>
+    </div>
+    <div class="view-toggle" role="tablist" aria-label="Map view">
+      <button role="tab" id="view-2d" aria-selected="true">2D map</button>
+      <button role="tab" id="view-3d" aria-selected="false">3D view</button>
+      <span class="toggle-thumb" aria-hidden="true"></span>
+    </div>
+    <label class="stepfree" title="Avoid escalators: routes use lifts only">
+      <input type="checkbox" id="stepfree"> <span class="switch" aria-hidden="true"></span> Step-free
+    </label>
+  </header>
+
+  <main class="stage" id="stage">
+    <svg id="map2d" class="map2d" aria-label="Floor plan"></svg>
+    <div id="map3d" class="map3d" hidden></div>
+
+    <nav class="floors glass" id="floors" aria-label="Floors"></nav>
+    <div class="map-tools glass" id="map-tools">
+      <button id="zoom-in" aria-label="Zoom in">+</button>
+      <button id="zoom-out" aria-label="Zoom out">−</button>
+      <button id="zoom-fit" aria-label="Show whole floor">⤢</button>
+    </div>
+
+    <div class="legend glass" id="legend" aria-label="Map key">
+      <span><i class="k-esc"></i>Escalators</span>
+      <span><i class="k-lift"></i>Lifts</span>
+      <span><i class="k-ent"></i>Entrance</span>
+      <span><i class="k-you"></i>Start</span>
+    </div>
+
+    <div class="tooltip glass" id="tooltip" hidden></div>
+
+    <div class="walkbar glass" id="walkbar" hidden>
+      <button id="walk-play" class="primary round" aria-label="Play walkthrough">▶</button>
+      <div class="walk-info">
+        <div class="walk-title" id="walk-title">Walkthrough</div>
+        <div class="walk-progress"><div id="walk-fill"></div></div>
+      </div>
+      <div class="speed" role="group" aria-label="Walkthrough speed">
+        <button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+      </div>
+    </div>
+  </main>
+
+  <aside class="panel glass" id="panel">
+    <div class="sheet-handle" id="sheet-handle" aria-hidden="true"></div>
+
+    <div class="start-row">
+      <label for="start-select">Starting from</label>
+      <select id="start-select"></select>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" class="tab on" data-tab="explore">Explore</button>
+      <button role="tab" class="tab" data-tab="trip">Shopping trip <b id="trip-count" hidden>0</b></button>
+    </div>
+
+    <section class="pane" id="pane-explore">
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="search" type="search" placeholder="Search shops or categories" autocomplete="off" aria-label="Search shops">
+        <kbd>/</kbd>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="results" id="results"></div>
+    </section>
+
+    <section class="pane" id="pane-trip" hidden>
+      <p class="hint">Add the shops you need. We'll order the stops for the shortest walk.</p>
+      <ol class="trip-list" id="trip-list"></ol>
+      <label class="check"><input type="checkbox" id="trip-return"> Finish back at my starting point</label>
+      <div class="trip-summary" id="trip-summary"></div>
+      <button class="primary wide" id="trip-go" disabled>Plan fastest route</button>
+    </section>
+
+    <section class="pane detail" id="pane-detail" hidden></section>
+    <section class="pane route" id="pane-route" hidden></section>
+
+    <footer class="disclaimer">
+      Unofficial guide, not affiliated with the mall. <strong>Sample data:</strong> shop positions, units and hours are illustrative. Check the mall's own directory before you go.
+    </footer>
+  </aside>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
