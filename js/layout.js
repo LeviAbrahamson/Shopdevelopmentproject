@@ -50,6 +50,37 @@ export const LINKS = [
 // Entrance positions per floor, matched to floor.entrances by index.
 const ENTRANCE_SPOTS = [[330, 540], [670, 540], [670, 60], [330, 60]];
 
+// Parse a shop number like "U12A", "L305", "BC37A", "U302/303".
+export function parseShopNo(no) {
+  const m = /^([A-Z]+)\s*(\d+)/i.exec(String(no || ""));
+  return m ? { prefix: m[1].toUpperCase(), num: +m[2] } : { prefix: "", num: 9999 };
+}
+const slotAngle = (sl) => Math.atan2(sl.y + sl.h / 2 - 300, sl.x + sl.w / 2 - 500); // west → north → east → south
+
+function assignSlots(list, slots) {
+  const anchorSlots = slots.filter(s => s.anchor);
+  const free = slots.filter(s => !s.anchor).sort((a, b) => slotAngle(a) - slotAngle(b));
+  const isSE = (s) => s.x + s.w / 2 > 520 && s.y + s.h / 2 > 300;
+  const extSlots = free.filter(isSE).sort((a, b) => slotAngle(b) - slotAngle(a));
+  const loopSlots = free.filter(s => !isSE(s));
+  const items = list.map((shop, i) => ({ shop, i, ...parseShopNo(shop[3]) }));
+  const anchors = items.filter(x => x.num === 0);
+  const ext = items.filter(x => x.num >= 300).sort((a, b) => a.num - b.num);
+  const rest = items.filter(x => x.num > 0 && x.num < 300).sort((a, b) => a.num - b.num);
+  const out = [];
+  const take = (pool, group) => {
+    const left = [];
+    for (const it of group) { const sl = pool.shift(); if (sl) out.push({ ...it, slot: sl }); else left.push(it); }
+    return left;
+  };
+  let spill = take(anchorSlots, anchors);
+  spill = spill.concat(take(extSlots, ext));
+  spill = spill.concat(take(loopSlots, rest));
+  // Overflow goes into whatever space is left, so every listed shop appears.
+  take([...anchorSlots, ...extSlots, ...loopSlots], spill);
+  return out;
+}
+
 const key = (f, x, y) => `${f}:${Math.round(x)}:${Math.round(y)}`;
 
 export function buildMall(MALL) {
@@ -74,28 +105,29 @@ export function buildMall(MALL) {
     // Points that must exist on each concourse line, keyed by concourse id.
     const stops = { main: [100, 900, 330, 670, 500], west: [60, 540, 300], east: [60, 540, 300] };
 
-    floor.shops.forEach((s, i) => {
-      const slot = slots[i];
-      if (!slot) return;
-      const [name, category, blurb] = s;
-      const unit = `${floor.short}${String(i + 1).padStart(2, "0")}`;
+    // Place shops by shop number (see data/mall.js for how this approximates
+    // the real layout): anchors ("U0A") at the ends, 300-series units in the
+    // south-east wing, everything else in number order around the loop.
+    const assignment = assignSlots(floor.shops, slots);
+    assignment.forEach(({ shop: s, slot, i }) => {
+      const [name, category, blurb, shopNo, source] = s;
       shops.push({
-        id: `${f}-${i}`, name, category, blurb, floor: f, unit,
+        id: `${f}-${i}`, name, category, blurb, floor: f, unit: shopNo, source,
         rect: { x: slot.x, y: slot.y, w: slot.w, h: slot.h },
         door: slot.door, on: slot.on, anchor: !!slot.anchor,
         hours: MALL.defaultHours,
       });
       stops[slot.on].push(slot.on === "main" ? slot.door[0] : slot.door[1]);
     });
-    // Unused slots become vacant units, drawn but not routable.
-    for (let i = floor.shops.length; i < slots.length; i++) {
-      const slot = slots[i];
+    // Unused slots: units we have no listing for yet. Drawn but not routable.
+    const used = new Set(assignment.map(a => a.slot));
+    slots.forEach((slot, i) => {
+      if (used.has(slot)) return;
       shops.push({
-        id: `${f}-v${i}`, name: "Available unit", category: null, vacant: true, floor: f,
-        unit: `${floor.short}${String(i + 1).padStart(2, "0")}`,
+        id: `${f}-v${i}`, name: "Not yet mapped", category: null, vacant: true, floor: f, unit: "",
         rect: { x: slot.x, y: slot.y, w: slot.w, h: slot.h }, door: slot.door, on: slot.on,
       });
-    }
+    });
 
     // Concourse walking edges
     for (const c of CONCOURSES) {

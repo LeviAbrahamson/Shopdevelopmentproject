@@ -93,10 +93,14 @@ flowchart LR
 
 ### 4.1 Driving in: ticketless entry
 
-There are two options. Which one is used depends on what the parking operator supports.
+**Decision: number-plate recognition (LPR).** The boom camera reads the plate, and the system matches it to a member who has registered that plate and opted in. Drivers don't need to take out their phone at the boom.
 
-- **A. QR at the boom**: the visitor holds up their pass QR code to a scanner at the boom.
-- **B. Number-plate recognition (LPR)**: the boom camera reads the plate, and the system matches it to a member who has registered that plate and opted in.
+How it works and what it requires:
+- **The operator does the reading.** The parking operator's cameras and software read plates. We never receive camera images, only the plate text, lane and time, and only for plates that match an opted-in member. The operator checks a plate against a list of opted-in plates we share as **keyed hashes**, so raw plates for non-members never reach us.
+- **Opt-in for each vehicle.** The visitor registers a plate and turns on "Recognise my car at the boom". The app verifies the plate is theirs with a lightweight check (e.g. a photo of the licence disc, reviewed once), so nobody can register someone else's plate.
+- **Misreads.** If the camera reads the plate with low confidence, or matches no one, the boom issues a normal paper ticket. The visitor can then scan that ticket into the app.
+- **Shared and borrowed cars.** A plate can belong to only one active member at a time. Exit is still charged to the visit, not to a card on file, unless the member has turned on in-app payment.
+- **QR as a backup.** The rotating pass QR (section 7) stays available for lanes without cameras and for rental cars.
 
 ```mermaid
 sequenceDiagram
@@ -105,9 +109,10 @@ sequenceDiagram
   participant B as Boom (parking system)
   participant P as Parking service
   participant N as Notifications
-  V->>B: Show rotating pass QR (or plate is read by LPR)
-  B->>P: POST /webhooks/parking/entry {token|plate, lane, time} (signed)
-  P->>P: Verify signature, resolve member, create ticket
+  V->>B: Drive up · camera reads plate
+  B->>B: Match plate against opted-in plate hashes
+  B->>P: POST /webhooks/parking/entry {plateHash, confidence, lane, time} (signed)
+  P->>P: Verify signature, resolve member by plate hash, create ticket
   P-->>B: 200 {ticketRef, allowEntry: true}
   B->>B: Lift boom
   P->>N: ticket.created
@@ -282,7 +287,7 @@ gantt
 | **0. Partnerships** | Agreement in principle with mall management. Named contacts at the parking operator and 2–3 pilot retailers. Real directory and floor-plan data. A POPIA review with the mall's information officer. | Signed pilot agreements, and data received. |
 | **1. Foundations** | Auth (OTP and passkeys), member service, directory service, admin portal, PWA and push, CI/CD, infrastructure in a South African region. | Visitors can sign up, see a real directory, and get a membership card that syncs across devices. |
 | **2. Slips pilot** | Partner API, signing, idempotency, slip ingest and matching, notifications, partner onboarding docs. | Real slips from pilot stores arrive in passes within seconds, with no duplicates over a two-week pilot. |
-| **3. Parking pilot** | Parking webhooks, rotating QR at one boom lane (or LPR opt-in), live ticket, fee from the operator's tariff, optional in-app payment, route to car. | One entrance lane runs ticketless for pass holders, and the paper ticket still works for everyone else. |
+| **3. Parking pilot** | Parking webhooks, LPR opt-in and plate verification at one entrance lane (QR as a backup), live ticket, fee from the operator's tariff, optional in-app payment, route to car. | One entrance lane runs ticketless for pass holders, and the paper ticket still works for everyone else. |
 | **4. Roll-out** | All lanes and more retailers, load testing, security review or penetration test, runbooks, on-call, accessibility audit. | Production launch, with monitoring and agreed service levels. |
 
 ---
@@ -302,7 +307,7 @@ gantt
 ## 11. Decisions needed
 
 1. **Is the mall on board?** Everything after Phase 1 depends on it.
-2. **Number-plate recognition or QR at the boom?** LPR is smoother for drivers but involves more sensitive personal data. QR is simpler and asks for less consent. This depends on what the operator's hardware supports.
+2. ~~Number-plate recognition or QR at the boom?~~ **Decided: number-plate recognition**, with the rotating QR as a backup. Still to confirm: that the operator's cameras and software can match against a list of opted-in plates, and how plate ownership is verified.
 3. **In-app parking payment: now or later?** It adds a payment provider and more compliance work. It could wait until after the parking pilot.
 4. **Native apps or the PWA only?** The PWA is enough for the pilots. Native apps help with background notifications and wallet passes (Apple Wallet and Google Wallet).
 5. **Who is the "responsible party" under POPIA:** the mall, or your project? This decides who signs the operator agreements.

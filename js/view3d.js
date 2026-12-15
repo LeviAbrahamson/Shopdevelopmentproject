@@ -84,12 +84,12 @@ export function createView3D(host, mall, MALL, on) {
   scene.fog = new THREE.Fog("#1a1630", 170, 420);
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1200);
-  camera.position.set(-165, 95, 205);
+  camera.position.set(-200, 120, 250);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.07;
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 12; controls.maxDistance = 320;
-  controls.target.set(0, 26, 0);
+  controls.target.set(0, 40, 0);
   controls.autoRotateSpeed = 0.35;
   controls.addEventListener("start", () => { controls.autoRotate = false; });
 
@@ -113,11 +113,11 @@ export function createView3D(host, mall, MALL, on) {
       dash.position.set(along === "x" ? x - w / 2 + 4 + i * 8 : x, -0.56, along === "x" ? z : z - d / 2 + 4 + i * 8); site.add(dash);
     }
   };
-  road(0, 44, 360, 14, "x"); road(0, -48, 360, 14, "x"); road(-75, 0, 14, 200, "z"); road(110, 0, 14, 200, "z");
+  road(0, 44, 360, 14, "x"); road(0, -96, 360, 14, "x"); road(-75, 0, 14, 200, "z"); road(110, 0, 14, 200, "z");
 
   // Trees and street lights (instanced)
   const treePos = [];
-  for (let x = -150; x <= 150; x += 11) { treePos.push([x, 36]); treePos.push([x, -40]); }
+  for (let x = -150; x <= 150; x += 11) { treePos.push([x, 36]); if (x > 0) treePos.push([x, -40]); }
   for (let z = -30; z <= 30; z += 11) { treePos.push([-64, z]); }
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 2.4, 6), new THREE.MeshStandardMaterial({ color: "#3b2a20" }), treePos.length);
   const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 0), new THREE.MeshStandardMaterial({ color: "#2f6b48", roughness: 0.8, flatShading: true }), treePos.length);
@@ -156,13 +156,14 @@ export function createView3D(host, mall, MALL, on) {
   const roof = new THREE.Mesh(new THREE.BoxGeometry(104, 1.2, 55.5), roofMat); roof.position.y = podiumH; shell.add(roof);
   const parapet = new THREE.LineSegments(new THREE.EdgesGeometry(roof.geometry), shellMat(new THREE.LineBasicMaterial({ color: "#ffc46b" }), 0.8));
   parapet.position.copy(roof.position); shell.add(parapet);
-  // Skylight dome over Centre Court
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(PLAZA.r * S, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-    shellMat(new THREE.MeshStandardMaterial({ color: "#b9e3ff", emissive: "#4aa6d8", emissiveIntensity: 0.7, roughness: 0.1, metalness: 0.3 }), 0.55));
-  dome.position.y = podiumH + 0.6; shell.add(dome);
-  const domeRibs = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.SphereGeometry(PLAZA.r * S + 0.05, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2)),
-    shellMat(new THREE.LineBasicMaterial({ color: "#e8f6ff" }), 0.6));
-  domeRibs.position.copy(dome.position); shell.add(domeRibs);
+  // Pyramid skylight roof over Centre Court (the mall's signature roof, added in the 1990s)
+  const pyrGeo = new THREE.ConeGeometry(PLAZA.r * S * 1.25, 9, 4, 1, true); pyrGeo.rotateY(Math.PI / 4);
+  const pyramid = new THREE.Mesh(pyrGeo,
+    shellMat(new THREE.MeshStandardMaterial({ color: "#b9e3ff", emissive: "#4aa6d8", emissiveIntensity: 0.75, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide }), 0.6));
+  pyramid.position.y = podiumH + 5.1; shell.add(pyramid);
+  const pyrEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.ConeGeometry(PLAZA.r * S * 1.25 + 0.05, 9, 4, 3).rotateY(Math.PI / 4)),
+    shellMat(new THREE.LineBasicMaterial({ color: "#e8f6ff" }), 0.7));
+  pyrEdges.position.copy(pyramid.position); shell.add(pyrEdges);
   // Roof garden + plant
   const garden = new THREE.Mesh(new THREE.BoxGeometry(22, 0.6, 14), shellMat(new THREE.MeshStandardMaterial({ color: "#2e5e40", roughness: 0.9 })));
   garden.position.set(-28, podiumH + 0.9, 6); shell.add(garden);
@@ -170,24 +171,42 @@ export function createView3D(host, mall, MALL, on) {
     const hv = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 3), shellMat(new THREE.MeshStandardMaterial({ color: "#3a4054" })));
     hv.position.set(x, podiumH + 1.6, z); shell.add(hv);
   }
-  // Towers
-  const tower = (w, h, d, x, z, cols, seed, crown) => {
-    const { map, emissive } = facadeTextures(cols, Math.round(h / 3.4), seed, 0.35);
-    const mats = [0, 1, 2, 3].map(() => shellMat(new THREE.MeshStandardMaterial({ map, emissiveMap: emissive, emissive: "#fff", emissiveIntensity: 0.75, roughness: 0.15, metalness: 0.8 })));
-    const top = shellMat(new THREE.MeshStandardMaterial({ color: "#1d2130" }));
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [mats[0], mats[1], top, top, mats[2], mats[3]]);
-    m.position.set(x, podiumH + h / 2, z); shell.add(m);
-    const ring = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.5, d + 0.4), shellMat(new THREE.MeshBasicMaterial({ color: crown })));
-    ring.position.set(x, podiumH + h - 0.5, z); shell.add(ring);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 10, 6), shellMat(new THREE.MeshBasicMaterial({ color: "#aab" })));
-    mast.position.set(x, podiumH + h + 5, z); shell.add(mast);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: "#ff4d4d" }));
-    tip.position.set(x, podiumH + h + 10, z); shell.add(tip); blinkers.push(tip);
-    return m;
-  };
+  // Sandton City Office Tower: 141 m, 22 storeys, concrete (Brutalist) with a
+  // pyramid crown and spire from the recladding. Proportions are approximate.
   const blinkers = [];
-  tower(17, 72, 17, 36, -14, 6, 11, "#ffc46b");
-  tower(13, 46, 19, -38, -12, 5, 23, "#7fd3ff");
+  const TOWER = { x: 30, z: -12, w: 18, d: 18, h: 96 };
+  {
+    const { map, emissive } = facadeTextures(6, 22, 11, 0.4);
+    const glass = [0, 1, 2, 3].map(() => shellMat(new THREE.MeshStandardMaterial({ map, emissiveMap: emissive, emissive: "#fff", emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.5 })));
+    const cap = shellMat(new THREE.MeshStandardMaterial({ color: "#2a2d36" }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(TOWER.w, TOWER.h, TOWER.d), [glass[0], glass[1], cap, cap, glass[2], glass[3]]);
+    body.position.set(TOWER.x, podiumH + TOWER.h / 2, TOWER.z); shell.add(body);
+    // Concrete corner piers
+    const concrete = shellMat(new THREE.MeshStandardMaterial({ color: "#8d8a82", roughness: 0.95 }));
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.4, TOWER.h + 1, 2.4), concrete);
+      pier.position.set(TOWER.x + dx * (TOWER.w / 2 - 0.6), podiumH + TOWER.h / 2, TOWER.z + dz * (TOWER.d / 2 - 0.6)); shell.add(pier);
+    }
+    // Pyramid crown, lit edges and spire
+    const crownGeo = new THREE.ConeGeometry(TOWER.w * 0.74, 14, 4).rotateY(Math.PI / 4);
+    const crown = new THREE.Mesh(crownGeo, shellMat(new THREE.MeshStandardMaterial({ color: "#c9d6ea", emissive: "#ffc46b", emissiveIntensity: 0.35, metalness: 0.6, roughness: 0.25 })));
+    crown.position.set(TOWER.x, podiumH + TOWER.h + 7, TOWER.z); shell.add(crown);
+    const crownLines = new THREE.LineSegments(new THREE.EdgesGeometry(crownGeo), shellMat(new THREE.LineBasicMaterial({ color: "#ffd27f" })));
+    crownLines.position.copy(crown.position); shell.add(crownLines);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.45, 22, 8), shellMat(new THREE.MeshStandardMaterial({ color: "#e8ecf5", emissive: "#ffffff", emissiveIntensity: 0.6 })));
+    spire.position.set(TOWER.x, podiumH + TOWER.h + 14 + 11, TOWER.z); shell.add(spire);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: "#ff4d4d" }));
+    tip.position.set(TOWER.x, podiumH + TOWER.h + 36.5, TOWER.z); shell.add(tip); blinkers.push(tip);
+  }
+  // Nelson Mandela Square: open piazza beside the mall (position approximate)
+  const square = new THREE.Mesh(new THREE.BoxGeometry(46, 0.5, 30), new THREE.MeshStandardMaterial({ color: "#3a3630", roughness: 0.9 }));
+  square.position.set(-30, -0.3, -66); site.add(square);
+  const statue = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 6, 10), new THREE.MeshStandardMaterial({ color: "#6b5a3a", metalness: 0.6, roughness: 0.4 }));
+  statue.position.set(-30, 3, -64); site.add(statue);
+  for (let i = 0; i < 6; i++) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(1.2, 8, 1.2), new THREE.MeshStandardMaterial({ color: "#8d8a82" }));
+    col.position.set(-50 + i * 8, 4, -80); site.add(col);
+  }
 
   // Entrance canopies (glowing portals at each entrance)
   for (const e of mall.entrances) {
@@ -207,8 +226,8 @@ export function createView3D(host, mall, MALL, on) {
     const o = new CSS2DObject(d); o.position.copy(pos); scene.add(o); return o;
   };
   const extLabels = [
-    extLabel("Office tower", new THREE.Vector3(36, podiumH + 78, -14)),
-    extLabel("Hotel", new THREE.Vector3(-38, podiumH + 52, -12)),
+    extLabel("Sandton City Office Tower · 141 m", new THREE.Vector3(TOWER.x, podiumH + TOWER.h + 40, TOWER.z)),
+    extLabel("Nelson Mandela Square", new THREE.Vector3(-30, 9, -66)),
     ...mall.entrances.map(e => { const p = toWorld(e.x, e.y, e.floor); return extLabel(e.name, new THREE.Vector3(p.x, p.y + 8, p.z + (e.y > 300 ? 6 : -6)), "entrance"); }),
   ];
 
@@ -400,7 +419,7 @@ export function createView3D(host, mall, MALL, on) {
     exterior = on; shellTarget = on ? 1 : 0; applyFloorFade();
     controls.autoRotate = on && !reduceMotion;
     if (opts.keepCamera) return;
-    if (on) flyTarget(new THREE.Vector3(0, 26, 0), new THREE.Vector3(-165, 95, 205), 1600);
+    if (on) flyTarget(new THREE.Vector3(0, 40, 0), new THREE.Vector3(-200, 120, 250), 1600);
     else flyTarget(new THREE.Vector3(0, focusFloor * FLOOR_H, 0), new THREE.Vector3(-55, focusFloor * FLOOR_H + 55, 80), 1600);
   }
 
@@ -539,7 +558,7 @@ export function createView3D(host, mall, MALL, on) {
   function start() { if (!running) { running = true; last = performance.now(); resize(); frame(); } }
   function stop() { running = false; }
   function overview() {
-    if (exterior) flyTarget(new THREE.Vector3(0, 26, 0), new THREE.Vector3(-165, 95, 205), 1200);
+    if (exterior) flyTarget(new THREE.Vector3(0, 40, 0), new THREE.Vector3(-200, 120, 250), 1200);
     else flyTarget(new THREE.Vector3(0, focusFloor * FLOOR_H, 0), new THREE.Vector3(-55, focusFloor * FLOOR_H + 55, 80), 1200);
   }
 

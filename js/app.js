@@ -1,4 +1,4 @@
-import { MALL } from "../data/mall.js";
+import { MALL, SOURCES } from "../data/mall.js";
 import { buildMall, LINKS } from "./layout.js";
 import { pathBetween, dijkstra, describe, planTrip } from "./route.js";
 import { buildTrack, trackAt } from "./track.js";
@@ -27,8 +27,8 @@ const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-ZA", { day: "numer
 const fmtDur = (h) => { const m = Math.max(0, Math.round(h * 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
 
 const state = {
-  floor: 0, view: "2d", selected: null, category: null, query: "",
-  start: `ent:${mall.entrances[0].id}`, stepFree: false,
+  floor: (mall.entrances.find(e => /rivonia/i.test(e.name)) || mall.entrances[0]).floor, view: "2d", selected: null, category: null, query: "",
+  start: `ent:${(mall.entrances.find(e => /rivonia/i.test(e.name)) || mall.entrances[0]).id}`, stepFree: false,
   route: null, trip: [], pane: "explore",
 };
 let wallet = W.load();
@@ -193,10 +193,11 @@ function renderDetail() {
     </div>
     <div class="facts">
       <div><small>Floor</small><b>${esc(floorName(s.floor).split(" ")[0])}</b></div>
-      <div><small>Unit</small><b>${esc(s.unit)}</b></div>
+      <div><small>Shop no.</small><b>${esc(s.unit)}</b></div>
       <div><small>Walk</small><b>${d != null ? fmtMin(d) : "–"}</b></div>
     </div>
     <div class="facts" style="grid-template-columns:1fr"><div><small>Opening hours</small><b>${esc(s.hours)}</b></div></div>
+    <p class="data-note">Shop number and level from: ${esc(SOURCES[s.source] || "public listings")}. Position on the map is approximate.</p>
     ${mySlips.length ? `<button class="slip-hint" id="d-slips">🧾 ${mySlips.length} slip${mySlips.length > 1 ? "s" : ""} from here · ${R(mySlips.reduce((a, x) => a + x.total, 0))}</button>` : ""}
     <div class="actions">
       <button class="primary" id="d-go" ${isStart ? "disabled" : ""}>Directions from ${esc(startInfo().name)}</button>
@@ -689,7 +690,7 @@ function slipsView() {
     ${wallet.slips.length ? `<div class="slips">${wallet.slips.map(slipCard).join("")}</div>` : `<p class="w-hint">No slips yet. When you pay with your membership number, slips appear here. Try “Simulate a till slip”.</p>`}`;
 }
 function slipCard(s) {
-  const shop = shopById.get(s.shopId);
+  const shop = shopById.get(s.shopId)?.name === s.shopName ? shopById.get(s.shopId) : shops.find(x => x.name === s.shopName);
   const visit = wallet.tickets.find(t => t.id === s.ticketId);
   return `
     <article class="slip" style="--c:${MALL.categories[s.category]?.color || "#999"}">

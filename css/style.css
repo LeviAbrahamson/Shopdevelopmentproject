@@ -515,3 +515,5 @@ body.is-playing .walk-progress div { transition: none; }
   .wallet { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 88vh; border-radius: 22px 22px 0 0; animation: sheetUp .45s cubic-bezier(.2,.8,.2,1); }
   @keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } }
 }
+
+.data-note { font-size: 11.5px; color: var(--faint); line-height: 1.45; margin: -4px 0 12px; }

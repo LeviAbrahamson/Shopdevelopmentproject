@@ -3,7 +3,7 @@
 An interactive mall guide for getting around efficiently:
 
 - **2D floor plans**: switch floors, pan and zoom, search shops, and filter by category.
-- **3D building**: the mall from outside, with an office tower, hotel, skylight dome, entrances, a parking deck with working boom gates, and the streets and trees around it. Switch to **Inside** to see the floors stacked in 3D, then orbit around them and click any shop.
+- **3D building**: the mall from outside, with the 141 m Sandton City Office Tower (pyramid crown and spire), the pyramid skylight roof, Nelson Mandela Square, entrances, a parking deck with working boom gates, and the streets and trees around it. Switch to **Inside** to see the floors stacked in 3D, then orbit around them and click any shop.
 - **Directions**: turn-by-turn walking routes from an entrance or a shop, including escalators and lifts between floors, with walking time and distance.
 - **Step-free mode**: routes that use lifts only.
 - **Shopping trip planner**: add several shops and the guide orders the stops for the shortest total walk. You can also choose to finish back where you started.
@@ -36,7 +36,14 @@ The plan for making these real (partners, architecture, APIs, POPIA and a phased
 
 ## Data
 
-`data/mall.js` holds the floors, shops, categories and entrances. **It is sample data.** The shop names are typical tenants, but their floors, unit numbers, positions and hours are illustrative, not the mall's real layout. To use real data, replace the shop lists in that file. `js/layout.js` places shops into unit slots in list order, and also defines the concourses, escalators and lifts.
+`data/mall.js` holds the floors, shops, categories and entrances.
+
+- **Shop numbers and levels are real.** About 50 stores were collected in December 2026 from public listings: the mall's directory pages (as shown in search results), retailers' own store locators, and two directory sites. Each shop records its source. The listings aren't verified on site and may be out of date. Where sources disagreed (Louis Vuitton U25 vs Shop 26, adidas U317 vs L326), the mall's directory was preferred and the conflict is noted in the shop's description.
+- **Levels** come from the shop-number prefix: **B** (banking and services), **L** (Lower), **U** (Upper), and **C/F** (cinema and food court). The vertical order of B and C/F relative to L and U is assumed.
+- **Positions are approximate.** A shop number isn't a map coordinate, and the mall's floor plan isn't published in a usable form. `js/layout.js` places shops on their level in number order around the concourse loop, puts 300-series units (the 2011 south-east extension) in the south-east wing, and puts anchor units such as U0A and L0D at the ends. Units with no listing yet show as "Not yet mapped".
+- **Not collected yet:** most of the mall's roughly 300 stores, opening hours, and the real entrance positions.
+
+To place shops exactly, the mall's floor plan (or its map data) is needed. With that, `js/layout.js` can take real unit coordinates instead of generated slots.
 
 This guide isn't affiliated with or endorsed by the mall.
 
