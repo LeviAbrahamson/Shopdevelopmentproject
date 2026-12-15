@@ -13,6 +13,8 @@ An interactive mall guide for getting around efficiently:
 - **Directions**: turn-by-turn walking routes from an entrance or a shop, including escalators and lifts between floors, with walking time and distance.
 - **Step-free mode**: routes that use lifts only.
 - **Shopping trip planner**: add several shops and the guide orders the stops for the shortest total walk. You can also choose to finish back where you started.
+- **Realistic interior**: each floor is built at real scale (10 m floor to floor, 2.4 m units under a tiled ceiling with lights). Shops have glazed shopfronts with a doorway, mullions and a lit name sign, and their insides are fitted by type: wood floors with garment rails and tables for fashion, display cases for luxury, shelving and checkouts for grocery and pharmacy, counters and seating for food, and so on. Concourses are stone-paved with benches and planters, and Centre Court has a skylight, a glass lift and glass-sided escalators. The fit-outs are generic, not photos of the real stores.
+- **Walk mode (first person)**: choose **Walk** in the 3D view, or **Walk in · first person** on any shop, and walk the mall at eye height. You can't walk through walls, and you can walk through a shop's door to look around inside. Controls: W A S D or the arrow keys to move, drag to look around, hold Shift to hurry, Esc to leave. On a phone, use the on-screen joystick. Near an escalator or lift, buttons let you ride to another floor. If a route is open, **Play** turns the walkthrough into a first-person walk along it, with a slim guide line on the floor.
 - **Walkthrough**: an animated walker follows a smooth, rounded path. It eases in and out, and rides the escalators and lifts. The route draws itself in, the part you've walked lights up, and the current step is highlighted. In 2D the map follows the walker; in 3D a chase camera does. You can drag the progress bar to scrub, or click any step to jump to it.
 - **My pass** (personal wallet):
   - **Membership**: creates a membership number with a check digit, plus a member card and QR code to show at the till.
@@ -74,7 +76,7 @@ The scripts in `tools/` rebuild the file: `fetch_overture_buildings.py` and `fet
 | `js/track.js` | Smooth walkthrough path: rounded corners, escalator ramps, arc-length positions |
 | `js/wallet.js` | Membership, virtual parking tickets and slips, stored in the browser |
 | `js/map2d.js` | SVG floor-plan renderer with pan and zoom |
-| `js/view3d.js` | three.js 3D view: building exterior, interior floors, route and follow camera |
+| `js/view3d.js` | three.js 3D view: building exterior, fitted-out interior floors, route, follow camera and first-person walk mode |
 | `data/surroundings.json`, `tools/` | Real neighbourhood buildings and streets (Overture Maps), and the scripts that build them |
-| `vendor/` | three.js r170 and qrcode-generator 1.4.4 (both MIT licence) |
+| `vendor/` | three.js r170 (with its `BufferGeometryUtils` add-on) and qrcode-generator 1.4.4 (both MIT licence) |
 | `.mcp.json` | Playwright MCP server for Claude Code |

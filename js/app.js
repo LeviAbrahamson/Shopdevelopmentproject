@@ -58,7 +58,10 @@ let view3d = null;
 async function ensure3D() {
   if (view3d) return view3d;
   const { createView3D } = await import("./view3d.js");
-  view3d = createView3D($("#map3d"), mall, MALL, { select: (id) => select(id), background: () => {} });
+  view3d = createView3D($("#map3d"), mall, MALL, {
+    select: (id) => select(id), background: () => {}, walkState: renderWalkHud,
+    walkFloor: (f) => { if (f !== state.floor) { state.floor = f; draw(); } },
+  });
   view3d.setFocus(state.floor, { keepCamera: true });
   if (state.route) { view3d.setRoute(state.route.track); view3d.setExterior(false); }
   view3d.setSelected(state.selected, state.trip);
@@ -209,11 +212,13 @@ function renderDetail() {
       <button class="primary" id="d-go" ${isStart ? "disabled" : ""}>Directions from ${esc(startInfo().name)}</button>
       <button class="ghost" id="d-trip">${inTrip ? "✓ In trip" : "+ Add to trip"}</button>
       <button class="ghost" id="d-start" ${isStart ? "disabled" : ""}>${isStart ? "You're here" : "I'm here"}</button>
+      <button class="ghost walk-in" id="d-walk">Walk in · first person</button>
     </div>`;
   showPane("detail");
   $("#detail-back").onclick = closeDetail;
   $("#d-go").onclick = () => routeTo([s.id]);
   $("#d-trip").onclick = () => { toggleTrip(s.id); renderDetail(); };
+  $("#d-walk").onclick = () => startWalk({ shopId: s.id });
   $("#d-start").onclick = () => { setStart(`shop:${s.id}`); renderDetail(); toast(`Starting point set to ${s.name}`); };
   $("#d-slips") && ($("#d-slips").onclick = () => openWallet("slips"));
 }
@@ -437,6 +442,7 @@ $(".speed").addEventListener("click", (e) => {
 // ---------- View toggle ----------
 async function setView(v) {
   if (v === state.view) return;
+  if (v !== "3d" && view3d?.isWalking()) stopFirstPerson();
   state.view = v;
   $("#view-2d").setAttribute("aria-selected", v === "2d");
   $("#view-3d").setAttribute("aria-selected", v === "3d");
@@ -464,12 +470,14 @@ async function setView(v) {
 }
 function syncMode3d() {
   const ext = view3d?.isExterior() ?? true;
-  $$("#mode3d button").forEach(b => b.setAttribute("aria-selected", (b.dataset.m === "out") === ext));
+  const walking = view3d?.isWalking() ?? false;
+  $$("#mode3d button").forEach(b => b.setAttribute("aria-selected", walking ? b.dataset.m === "walk" : b.dataset.m !== "walk" && (b.dataset.m === "out") === ext));
   $("#hint3d").hidden = !(state.view === "3d" && ext);
   $("#map-credit").hidden = !(state.view === "3d" && ext);
 }
 $("#mode3d").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.m === "walk") return startWalk();
   const v3 = await ensure3D(); v3.setExterior(b.dataset.m === "out"); syncMode3d();
 });
 $("#view-2d").addEventListener("click", () => setView("2d"));
@@ -893,11 +901,74 @@ addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); showPane("explore"); $("#search").focus(); }
   if (e.key === " " && state.route && document.activeElement === document.body) { e.preventDefault(); walk.playing ? pauseWalk() : playWalk(); }
   if (e.key === "Escape") {
+    if (view3d?.isWalking() && !walk.playing) { stopFirstPerson(); return; }
     if (walk.playing) pauseWalk();
     else if (state.route) clearRoute();
     else if (state.selected) closeDetail();
   }
 });
+
+// ---------- First-person walk ----------
+async function startWalk(opts) {
+  if (state.view !== "3d") await setView("3d");
+  const v3 = await ensure3D();
+  if (state.view !== "3d") return; // no WebGL
+  const p = startInfo().point;
+  v3.enterWalk(opts?.shopId ? { shopId: opts.shopId } : { x: p.x, y: p.y, f: p.f });
+  document.body.classList.add("fp");
+  $("#joy").hidden = !matchMedia("(pointer: coarse)").matches;
+  if (matchMedia("(max-width: 820px)").matches) sheet.set("peek");
+  syncMode3d();
+}
+function stopFirstPerson() {
+  view3d?.exitWalk();
+  document.body.classList.remove("fp");
+  $("#walkhud").hidden = true; $("#joy").hidden = true;
+  syncMode3d();
+}
+let walkShopId = null, walkRideOpt = null;
+function renderWalkHud(st) {
+  const hud = $("#walkhud");
+  if (!st) { hud.hidden = true; $("#joy").hidden = true; document.body.classList.remove("fp"); syncMode3d(); return; }
+  hud.hidden = false;
+  const fl = floorName(st.f);
+  const where = st.shop ? (st.shop.vacant ? "an empty unit" : st.shop.name) : st.area || "the concourse";
+  let place = `${fl} · ${where}`;
+  if (st.riding) place = `Riding to ${floorName(walkRideOpt?.to ?? st.f)}…`;
+  if (st.following) place = `Walkthrough · ${fl} · ${where}`;
+  $("#wh-place").textContent = place;
+  $("#wh-help").hidden = !!st.following || !!st.riding;
+  const shopEl = $("#wh-shop");
+  if (st.shop && !st.shop.vacant) {
+    shopEl.hidden = false;
+    shopEl.innerHTML = `<span>You're in <b>${esc(st.shop.name)}</b> · ${esc(st.shop.unit)}</span><button class="ghost" id="wh-details">Details</button>`;
+    $("#wh-details").onclick = () => { select(st.shop.id); if (matchMedia("(max-width: 820px)").matches) sheet.set("half"); };
+    if (walkShopId !== st.shop.id && !matchMedia("(max-width: 820px)").matches && !state.route) select(st.shop.id);
+  } else shopEl.hidden = true;
+  walkShopId = st.shop && !st.shop.vacant ? st.shop.id : null;
+  const links = $("#wh-links");
+  links.innerHTML = st.near.map((n, i) => {
+    const label = n.kind === "lift" ? `Lift to ${floorName(n.to)}` : `Escalator ${n.dir > 0 ? "up" : "down"} to ${floorName(n.to)}`;
+    return `<button class="ghost" data-i="${i}"><span aria-hidden="true">${n.kind === "lift" ? "⇅" : n.dir > 0 ? "↗" : "↘"}</span> ${esc(label)}</button>`;
+  }).join("");
+  links.querySelectorAll("button").forEach(b => { b.onclick = () => { walkRideOpt = st.near[+b.dataset.i]; view3d.walkRide(walkRideOpt); }; });
+}
+$("#wh-exit").addEventListener("click", stopFirstPerson);
+{ // Touch joystick
+  const joy = $("#joy"), knob = joy.querySelector("span");
+  let pid = null;
+  const moveTo = (e) => {
+    const r = joy.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R;
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    knob.style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
+    view3d?.setWalkInput(x, -y);
+  };
+  joy.addEventListener("pointerdown", (e) => { pid = e.pointerId; joy.setPointerCapture(pid); moveTo(e); e.preventDefault(); });
+  joy.addEventListener("pointermove", (e) => { if (e.pointerId === pid) moveTo(e); });
+  const end = () => { pid = null; knob.style.transform = ""; view3d?.setWalkInput(0, 0); };
+  joy.addEventListener("pointerup", end); joy.addEventListener("pointercancel", end);
+}
 
 // ---------- Init ----------
 renderStartSelect();

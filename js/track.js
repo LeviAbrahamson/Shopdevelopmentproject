@@ -1,6 +1,6 @@
 // A smooth, continuous track along a route: rounded corners, escalator ramps,
 // arc-length positions for animation, and per-floor polylines for drawing.
-import { LINKS } from "./layout.js";
+import { LINKS, ESC_RUN } from "./layout.js";
 
 const CORNER = 14;      // corner radius in plan units
 const CORNER_STEPS = 8; // samples per rounded corner
@@ -8,7 +8,7 @@ const CORNER_STEPS = 8; // samples per rounded corner
 function escalatorRamp(link, fromF, toF) {
   const L = LINKS.find(l => l.id === link);
   const lo = Math.min(fromF, toF);
-  const lowX = lo % 2 ? L.x + 14 : L.x - 14, highX = lo % 2 ? L.x - 14 : L.x + 14;
+  const lowX = lo % 2 ? L.x + ESC_RUN : L.x - ESC_RUN, highX = lo % 2 ? L.x - ESC_RUN : L.x + ESC_RUN;
   return toF > fromF ? [[lowX, L.y, fromF], [highX, L.y, toF]] : [[highX, L.y, fromF], [lowX, L.y, toF]];
 }
 

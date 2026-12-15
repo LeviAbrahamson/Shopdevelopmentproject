@@ -40,6 +40,10 @@ function buildSlots() {
   return slots;
 }
 
+// Half the horizontal run of an escalator, in plan units (17 m total run for
+// a 10 m rise, close to a real 30° escalator).
+export const ESC_RUN = 34;
+
 // Vertical links. Escalators connect neighbouring floors; lifts serve all floors.
 export const LINKS = [
   { id: "esc-w", kind: "escalator", name: "West Court escalators", x: 330, y: 300 },

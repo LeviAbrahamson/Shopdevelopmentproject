@@ -42,7 +42,17 @@
     <div class="mode3d glass" id="mode3d" role="tablist" aria-label="3D view mode" hidden>
       <button role="tab" data-m="out" aria-selected="true">Building</button>
       <button role="tab" data-m="in" aria-selected="false">Inside</button>
+      <button role="tab" data-m="walk" aria-selected="false">Walk</button>
     </div>
+    <div class="walkhud glass" id="walkhud" hidden aria-live="polite">
+      <div class="wh-row">
+        <div class="wh-text"><b id="wh-place">Walking</b><small id="wh-help">W A S D or arrow keys to walk · drag to look around · hold Shift to hurry</small></div>
+        <button class="ghost wh-exit" id="wh-exit">Exit</button>
+      </div>
+      <div class="wh-shop" id="wh-shop" hidden></div>
+      <div class="wh-links" id="wh-links"></div>
+    </div>
+    <div class="joy" id="joy" hidden aria-hidden="true"><span></span></div>
     <div class="hint3d" id="hint3d" hidden>Drag to orbit · scroll to zoom · choose “Inside” or a shop to step in</div>
     <div class="map-credit" id="map-credit" hidden>Surroundings: © <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Heights exaggerated 2.5×.</div>
 
