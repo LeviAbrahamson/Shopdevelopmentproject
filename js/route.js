@@ -53,6 +53,7 @@ export function describe(mall, hops, ctx) {
   const N = id => mall.nodes.get(id);
   const m = u => Math.round(u * ctx.metresPerUnit);
   const steps = [];
+  const hidx = new Map(hops.map((h, i) => [h, i]));
   const segments = []; // {f, pts:[[x,y],...]}
   let curSeg = null;
   const addPt = (n) => {
@@ -71,7 +72,7 @@ export function describe(mall, hops, ctx) {
     else runs.push({ kind, link: vertical ? h.edge.meta.link : null, hops: [h] });
   }
 
-  steps.push({ icon: "start", text: `Start at ${ctx.startName}`, f: N(hops[0]?.from ?? ctx.startNode)?.f });
+  steps.push({ icon: "start", hop: 0, text: `Start at ${ctx.startName}`, f: N(hops[0]?.from ?? ctx.startNode)?.f });
 
   runs.forEach((run, ri) => {
     if (run.kind !== "walk") {
@@ -79,7 +80,7 @@ export function describe(mall, hops, ctx) {
       addPt(a); addPt(b);
       const up = b.f > a.f;
       const label = run.kind === "lift" ? "lift" : "escalator";
-      steps.push({ icon: run.kind, f: a.f, toF: b.f,
+      steps.push({ icon: run.kind, hop: hidx.get(run.hops[0]), f: a.f, toF: b.f,
         text: `Take the ${ctx.linkName(run.link)} ${up ? "up" : "down"} to ${ctx.floorName(b.f)}` });
       return;
     }
@@ -93,17 +94,17 @@ export function describe(mall, hops, ctx) {
       const ux = dx / len, uy = dy / len;
       const L = legs[legs.length - 1];
       if (L && Math.abs(L.ux - ux) < 1e-6 && Math.abs(L.uy - uy) < 1e-6 && L.door === (h.edge.kind === "door")) { L.len += len; L.b = b; }
-      else legs.push({ a, b, ux, uy, len, door: h.edge.kind === "door", c: concourseAt(a, b) });
+      else legs.push({ a, b, ux, uy, len, door: h.edge.kind === "door", c: concourseAt(a, b), hop: hidx.get(h) });
     }
     legs.forEach((L, i) => {
       const prev = legs[i - 1];
       const isFirstOverall = ri === 0 && i === 0;
       const isLastOverall = ri === runs.length - 1 && i === legs.length - 1;
-      if (L.door && isFirstOverall) { steps.push({ icon: "walk", f: L.a.f, text: `Walk out of ${ctx.startName}` }); return; }
+      if (L.door && isFirstOverall) { steps.push({ icon: "walk", hop: L.hop, f: L.a.f, text: `Walk out of ${ctx.startName}` }); return; }
       if (L.door && isLastOverall) {
         const cross = prev ? prev.ux * L.uy - prev.uy * L.ux : 0;
         const side = cross > 0 ? "right" : cross < 0 ? "left" : "ahead";
-        steps.push({ icon: "arrive", f: L.b.f,
+        steps.push({ icon: "arrive", hop: L.hop, f: L.b.f,
           text: side === "ahead" ? `${ctx.endName} is straight ahead` : `${ctx.endName} is on your ${side}` });
         return;
       }
@@ -115,11 +116,11 @@ export function describe(mall, hops, ctx) {
         const cross = prev.ux * L.uy - prev.uy * L.ux;
         lead = Math.abs(cross) < 1e-6 ? `Continue${where}` : `Turn ${cross > 0 ? "right" : "left"}${where}`;
       }
-      steps.push({ icon: "walk", f: L.a.f, dist: m(L.len), text: `${lead} for ${m(L.len)} m` });
+      steps.push({ icon: "walk", hop: L.hop, f: L.a.f, dist: m(L.len), text: `${lead} for ${m(L.len)} m` });
     });
   });
-  if (!hops.length) steps.push({ icon: "arrive", text: `You're already at ${ctx.endName}` });
-  else if (steps[steps.length - 1].icon !== "arrive") steps.push({ icon: "arrive", f: N(hops[hops.length - 1].to).f, text: `Arrive at ${ctx.endName}` });
+  if (!hops.length) steps.push({ icon: "arrive", hop: 0, text: `You're already at ${ctx.endName}` });
+  else if (steps[steps.length - 1].icon !== "arrive") steps.push({ icon: "arrive", hop: hops.length, f: N(hops[hops.length - 1].to).f, text: `Arrive at ${ctx.endName}` });
 
   let walked = 0;
   for (const h of hops) if (h.edge.kind === "walk" || h.edge.kind === "door") walked += h.edge.w;

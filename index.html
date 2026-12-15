@@ -27,6 +27,10 @@
       <button role="tab" id="view-3d" aria-selected="false">3D view</button>
       <span class="toggle-thumb" aria-hidden="true"></span>
     </div>
+    <button class="pass-btn" id="pass-btn" aria-haspopup="dialog" aria-controls="wallet">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>
+      <span>My pass</span><i class="pass-dot" id="pass-dot" hidden></i>
+    </button>
     <label class="stepfree" title="Avoid escalators: routes use lifts only">
       <input type="checkbox" id="stepfree"> <span class="switch" aria-hidden="true"></span> Step-free
     </label>
@@ -37,6 +41,12 @@
     <div id="map3d" class="map3d" hidden></div>
 
     <nav class="floors glass" id="floors" aria-label="Floors"></nav>
+    <div class="mode3d glass" id="mode3d" role="tablist" aria-label="3D view mode" hidden>
+      <button role="tab" data-m="out" aria-selected="true">Building</button>
+      <button role="tab" data-m="in" aria-selected="false">Inside</button>
+    </div>
+    <div class="hint3d" id="hint3d" hidden>Drag to orbit · scroll to zoom · pick “Inside” or a shop to step in</div>
+
     <div class="map-tools glass" id="map-tools">
       <button id="zoom-in" aria-label="Zoom in">+</button>
       <button id="zoom-out" aria-label="Zoom out">−</button>
@@ -56,6 +66,7 @@
       <button id="walk-play" class="primary round" aria-label="Play walkthrough">▶</button>
       <div class="walk-info">
         <div class="walk-title" id="walk-title">Walkthrough</div>
+        <div class="walk-step" id="walk-step" aria-live="polite"></div>
         <div class="walk-progress"><div id="walk-fill"></div></div>
       </div>
       <div class="speed" role="group" aria-label="Walkthrough speed">
@@ -103,6 +114,24 @@
     </footer>
   </aside>
 
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="wallet glass" id="wallet" role="dialog" aria-modal="true" aria-labelledby="wallet-title" hidden>
+    <header class="wallet-head">
+      <div>
+        <h2 id="wallet-title">My pass</h2>
+        <p>Stored only on this device</p>
+      </div>
+      <button class="icon-btn" id="wallet-close" aria-label="Close">×</button>
+    </header>
+    <div class="tabs wallet-tabs" role="tablist">
+      <button role="tab" class="tab on" data-wtab="ticket">Parking</button>
+      <button role="tab" class="tab" data-wtab="member">Membership</button>
+      <button role="tab" class="tab" data-wtab="slips">Slips <b id="slip-count" hidden>0</b></button>
+    </div>
+    <div class="wallet-body" id="wallet-body"></div>
+  </aside>
+
+  <script src="vendor/qrcode.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

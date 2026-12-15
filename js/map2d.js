@@ -103,19 +103,32 @@ export function createMap2D(svg, mall, MALL, on) {
       const t = el("text", { y: e.y > 300 ? 30 : -22, class: "entrance-label" }, g); t.textContent = e.name;
     }
 
-    // Route for this floor
+    // Route for this floor (smoothed track, drawn per floor)
+    routePaths = [];
     if (s.route) {
-      for (const seg of s.route.segments.filter(sg => sg.f === f)) {
-        const d = "M" + seg.pts.map(p => p.join(" ")).join(" L");
-        el("path", { d, class: "route-glow" }, layer);
-        el("path", { d, class: "route-line" }, layer);
+      const lines = s.route.track.floorLines;
+      for (const line of lines.filter(l => l.f === f)) {
+        const d = "M" + line.pts.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" L");
+        const glow = el("path", { d, class: "route-glow" }, layer);
+        const base = el("path", { d, class: "route-line" }, layer);
         el("path", { d, class: "route-flow" }, layer);
+        const done = el("path", { d, class: "route-done" }, layer);
+        const len = base.getTotalLength();
+        done.style.strokeDasharray = `0 ${len + 1}`;
+        if (s.revealRoute) {
+          for (const pth of [base, glow]) {
+            pth.style.strokeDasharray = `${len} ${len}`; pth.style.strokeDashoffset = len;
+            pth.getBoundingClientRect();
+            pth.style.transition = "stroke-dashoffset 1.1s cubic-bezier(.45,.05,.2,1)"; pth.style.strokeDashoffset = 0;
+          }
+        }
+        routePaths.push({ line, done, len });
       }
       // Floor-change hints
-      s.route.segments.forEach((seg, i) => {
-        const next = s.route.segments[i + 1];
-        if (seg.f === f && next && next.f !== f) {
-          const [x, y] = seg.pts[seg.pts.length - 1];
+      lines.forEach((line, i) => {
+        const next = lines[i + 1];
+        if (line.f === f && next && next.f !== f) {
+          const [x, y] = line.pts[line.pts.length - 1];
           const up = next.f > f;
           const g = el("g", { class: "floor-hint", transform: `translate(${x} ${y - 30})` }, layer);
           el("rect", { x: -62, y: -14, width: 124, height: 24, rx: 12 }, g);
@@ -123,6 +136,14 @@ export function createMap2D(svg, mall, MALL, on) {
           g.addEventListener("click", (e) => { e.stopPropagation(); on.floor(next.f); });
         }
       });
+      // Destination pins
+      for (const id of s.route.ids || []) {
+        const shop = mall.shops.find(x => x.id === id);
+        if (!shop || shop.floor !== f) continue;
+        const g = el("g", { class: "dest-pin", transform: `translate(${shop.door[0]} ${shop.door[1]})` }, layer);
+        el("circle", { r: 14, class: "dest-ring" }, g);
+        el("circle", { r: 5, class: "dest-dot" }, g);
+      }
     }
 
     // Start marker
@@ -143,15 +164,37 @@ export function createMap2D(svg, mall, MALL, on) {
 
     walker = el("g", { class: "walker", style: "display:none" }, layer);
     el("circle", { r: 18, class: "walker-halo" }, walker);
+    walkerArrow = el("path", { d: "M0 -13 L7 -3 L-7 -3 Z", class: "walker-arrow" }, walker);
     el("circle", { r: 8, class: "walker-dot" }, walker);
   }
 
-  let walker = null;
-  function setWalker(p) {
+  let walker = null, walkerArrow = null, routePaths = [], heading = null;
+  function setWalker(p, s = 0) {
+    for (const r of routePaths) {
+      const k = Math.max(0, Math.min(r.len, ((s - r.line.s0) / Math.max(1e-6, r.line.s1 - r.line.s0)) * r.len));
+      r.done.style.strokeDasharray = `${k} ${r.len + 1}`;
+    }
     if (!walker) return;
     if (!p || p.f !== state.floor) { walker.style.display = "none"; return; }
     walker.style.display = "";
-    walker.setAttribute("transform", `translate(${p.x} ${p.y})`);
+    walker.setAttribute("transform", `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
+    if (p.hx || p.hy) {
+      const target = Math.atan2(p.hx, -p.hy) * 180 / Math.PI;
+      if (heading == null) heading = target;
+      let d = ((target - heading + 540) % 360) - 180; heading += d * 0.2;
+      walkerArrow.setAttribute("transform", `rotate(${heading.toFixed(1)})`);
+    }
+    walker.classList.toggle("riding", !!p.riding);
+  }
+  // Keep the camera on the walker, smoothly (called every animation frame).
+  function follow(p, zoomW = 430) {
+    if (!p) return;
+    tween++;
+    const h = zoomW * 0.62;
+    const tx = p.x - zoomW / 2, ty = p.y - h / 2;
+    const k = 0.08;
+    view = { x: view.x + (tx - view.x) * k, y: view.y + (ty - view.y) * k, w: view.w + (zoomW - view.w) * k, h: view.h + (h - view.h) * k };
+    setVB();
   }
 
   // ---- Pan & zoom ----
@@ -215,5 +258,5 @@ export function createMap2D(svg, mall, MALL, on) {
   }
   const zoom = (k) => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, k); };
 
-  return { render, setWalker, fit, focus, zoom };
+  return { render, setWalker, follow, fit, focus, zoom };
 }
