@@ -1,4 +1,4 @@
-import { MALL, SOURCES } from "../data/mall.js";
+import { MALL, SOURCES, MALL_SITE, shopPage } from "../data/mall.js";
 import { buildMall, LINKS } from "./layout.js";
 import { pathBetween, dijkstra, describe, planTrip } from "./route.js";
 import { buildTrack, trackAt } from "./track.js";
@@ -197,6 +197,12 @@ function renderDetail() {
       <div><small>Walk</small><b>${d != null ? fmtMin(d) : "–"}</b></div>
     </div>
     <div class="facts" style="grid-template-columns:1fr"><div><small>Opening hours</small><b>${esc(s.hours)}</b></div></div>
+    ${(() => { const page = shopPage(s.name); return `
+    <a class="site-link" href="${page || MALL_SITE}" target="_blank" rel="noopener">
+      <span><b>${page ? `${esc(s.name)} on the Sandton City website` : "Sandton City website"}</b>
+      <small>${page ? "Store page with contact details and news" : "This store's page isn't linked yet. Opens the mall's home page"}</small></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+    </a>`; })()}
     <p class="data-note">Shop number and level from: ${esc(SOURCES[s.source] || "public listings")}. Position on the map is approximate.</p>
     ${mySlips.length ? `<button class="slip-hint" id="d-slips">🧾 ${mySlips.length} slip${mySlips.length > 1 ? "s" : ""} from here · ${R(mySlips.reduce((a, x) => a + x.total, 0))}</button>` : ""}
     <div class="actions">
@@ -439,6 +445,7 @@ async function setView(v) {
   $("#map3d").hidden = v !== "3d";
   $("#zoom-in").hidden = $("#zoom-out").hidden = v === "3d";
   $("#mode3d").hidden = v !== "3d";
+  if (v !== "3d") $("#hint3d").hidden = $("#map-credit").hidden = true;
   const host = v === "2d" ? $("#map2d") : $("#map3d");
   host.classList.remove("view-enter"); void host.getBoundingClientRect(); host.classList.add("view-enter");
   if (v === "3d") {
@@ -459,6 +466,7 @@ function syncMode3d() {
   const ext = view3d?.isExterior() ?? true;
   $$("#mode3d button").forEach(b => b.setAttribute("aria-selected", (b.dataset.m === "out") === ext));
   $("#hint3d").hidden = !(state.view === "3d" && ext);
+  $("#map-credit").hidden = !(state.view === "3d" && ext);
 }
 $("#mode3d").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -777,8 +785,98 @@ function toast(msg) {
   const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
 }
-function expandSheet(on) { $("#panel").classList.toggle("expanded", on); }
-$("#sheet-handle").addEventListener("click", () => $("#panel").classList.toggle("expanded"));
+// ---------- Mobile bottom sheet ----------
+// Three resting heights: peek (just the handle and start point), half and
+// full. Drag the handle or the "Starting from" bar down to tuck the sheet
+// away, and swipe up from the bottom edge to bring it back.
+const sheet = (() => {
+  const panel = $("#panel"), handle = $("#sheet-handle"), mq = matchMedia("(max-width: 820px)");
+  const PEEK = 86;
+  let state = "half", drag = null;
+  const fullH = () => panel.offsetHeight;
+  const heightFor = (s) => s === "peek" ? PEEK : s === "full" ? fullH() : Math.round(innerHeight * 0.46);
+  function setMapBottom(h) {
+    document.body.style.setProperty("--sheet-h", `${h}px`);
+  }
+  function set(s, { animate = true } = {}) {
+    state = s;
+    if (!mq.matches) { panel.style.transform = ""; panel.dataset.state = ""; document.body.style.removeProperty("--sheet-h"); return; }
+    const h = heightFor(s);
+    panel.classList.toggle("no-anim", !animate);
+    panel.style.transform = `translateY(${fullH() - h}px)`;
+    panel.style.setProperty("--sheet-hidden", `${fullH() - h}px`); // keeps the list scrollable to its end
+    panel.dataset.state = s;
+    handle.setAttribute("aria-expanded", String(s !== "peek"));
+    handle.setAttribute("aria-label", s === "peek" ? "Show panel" : "Hide panel");
+    setMapBottom(Math.min(h, heightFor("half")));
+  }
+  const order = ["peek", "half", "full"];
+  function begin(e) {
+    if (!mq.matches || (e.pointerType === "mouse" && e.button !== 0)) return;
+    drag = { y0: e.clientY, t0: performance.now(), start: heightFor(state), moved: false, id: e.pointerId, target: e.currentTarget };
+  }
+  function move(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.y0;
+    if (!drag.moved) {
+      if (Math.abs(dy) < 8) return;
+      drag.moved = true; drag.target.setPointerCapture?.(e.pointerId); panel.classList.add("no-anim");
+      document.activeElement?.blur?.();
+    }
+    e.preventDefault();
+    const h = Math.max(PEEK * 0.7, Math.min(fullH(), drag.start - dy));
+    panel.style.transform = `translateY(${fullH() - h}px)`;
+    drag.h = h;
+  }
+  function end(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (!d.moved) return;
+    panel.classList.remove("no-anim");
+    const v = (e.clientY - d.y0) / Math.max(1, performance.now() - d.t0); // px per ms, + is down
+    let next;
+    if (Math.abs(v) > 0.45) { // a flick moves one step in that direction
+      const i = order.indexOf(state);
+      next = order[Math.max(0, Math.min(2, i + (v > 0 ? -1 : 1)))];
+      if (v > 0 && d.h < heightFor("half") * 0.75) next = "peek";
+    } else { // otherwise snap to the nearest resting height
+      next = order.reduce((a, b) => Math.abs(heightFor(b) - d.h) < Math.abs(heightFor(a) - d.h) ? b : a);
+    }
+    set(next);
+    // Swallow the click that follows a drag so it doesn't open the select.
+    const swallow = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+    addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", swallow, { capture: true }), 50);
+  }
+  for (const el of [handle, $(".start-row"), $(".tabs")]) {
+    el.addEventListener("pointerdown", begin);
+    el.addEventListener("pointermove", move, { passive: false });
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  }
+  handle.addEventListener("click", () => set(state === "peek" ? "half" : state === "half" ? "full" : "half"));
+  handle.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handle.click(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); set(order[Math.min(2, order.indexOf(state) + 1)]); }
+    if (e.key === "ArrowDown") { e.preventDefault(); set(order[Math.max(0, order.indexOf(state) - 1)]); }
+  });
+  // Swipe up from the very bottom of the screen (e.g. when the sheet is tucked away).
+  let edge = null;
+  addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    edge = mq.matches && state === "peek" && t.clientY > innerHeight - 40 ? { y: t.clientY } : null;
+  }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (edge && edge.y - e.touches[0].clientY > 30) { set("half"); edge = null; }
+  }, { passive: true });
+  let raf = 0;
+  const relayout = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => set(state, { animate: false })); };
+  addEventListener("resize", relayout); mq.addEventListener("change", relayout);
+  $("#search").addEventListener("focus", () => { if (mq.matches && state !== "full") set("full"); });
+  set("half", { animate: false });
+  return { set, get state() { return state; } };
+})();
+function expandSheet(on) { if (on) sheet.set("full"); else if (sheet.state !== "half") sheet.set("half"); }
 
 addEventListener("keydown", (e) => {
   if (!$("#wallet").hidden) {

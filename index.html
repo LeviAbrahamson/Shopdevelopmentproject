@@ -7,16 +7,14 @@
   <meta name="description" content="Find shops, switch floors, and get the fastest walking route around Sandton City in 2D or 3D. Unofficial guide: real shop numbers, approximate positions.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
-
   <header class="topbar glass">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">SC</div>
+      <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg></div>
       <div>
         <h1>Sandton City</h1>
         <p>Unofficial walkthrough guide</p>
@@ -45,7 +43,8 @@
       <button role="tab" data-m="out" aria-selected="true">Building</button>
       <button role="tab" data-m="in" aria-selected="false">Inside</button>
     </div>
-    <div class="hint3d" id="hint3d" hidden>Drag to orbit · scroll to zoom · pick “Inside” or a shop to step in</div>
+    <div class="hint3d" id="hint3d" hidden>Drag to orbit · scroll to zoom · choose “Inside” or a shop to step in</div>
+    <div class="map-credit" id="map-credit" hidden>Surroundings: © <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Heights exaggerated 2.5×.</div>
 
     <div class="map-tools glass" id="map-tools">
       <button id="zoom-in" aria-label="Zoom in">+</button>
@@ -76,7 +75,7 @@
   </main>
 
   <aside class="panel glass" id="panel">
-    <div class="sheet-handle" id="sheet-handle" aria-hidden="true"></div>
+    <button class="sheet-handle" id="sheet-handle" type="button" aria-controls="panel" aria-expanded="true" aria-label="Hide panel"><span></span></button>
 
     <div class="start-row">
       <label for="start-select">Starting from</label>

@@ -3,7 +3,9 @@
 An interactive mall guide for getting around efficiently:
 
 - **2D floor plans**: switch floors, pan and zoom, search shops, and filter by category.
-- **3D building**: the mall from outside, with the 141 m Sandton City Office Tower (pyramid crown and spire), the pyramid skylight roof, Nelson Mandela Square, entrances, a parking deck with working boom gates, and the streets and trees around it. Switch to **Inside** to see the floors stacked in 3D, then orbit around them and click any shop.
+- **3D building in its real neighbourhood**: the mall's real footprint, the 141 m Sandton City Office Tower (pyramid crown and spire), the pyramid skylight roof and the parking booms, surrounded by about 280 real buildings and 900 street segments within roughly 1 km, from Overture Maps / OpenStreetMap. Landmarks such as The Leonardo, Michelangelo Towers, Nelson Mandela Square and the Gautrain station are labelled, with a north marker. Heights are exaggerated 2.5× so the skyline reads at this scale. Switch to **Inside** to see the floors stacked in 3D; the surroundings fade back so you can orbit the floors and click any shop.
+- **Shop websites**: a shop's detail card links to its page on the mall's website (www.sandtoncity.com/shops/…). Shops without a known page link to the mall's home page.
+- **Phone layout**: the panel is a bottom sheet. Drag the handle or the "Starting from" bar down to tuck it away and see the whole floor plan, swipe up from the bottom edge to bring it back, or drag it up to full height. Tapping the handle steps between half and full height.
 - **Directions**: turn-by-turn walking routes from an entrance or a shop, including escalators and lifts between floors, with walking time and distance.
 - **Step-free mode**: routes that use lifts only.
 - **Shopping trip planner**: add several shops and the guide orders the stops for the shortest total walk. You can also choose to finish back where you started.
@@ -47,6 +49,16 @@ To place shops exactly, the mall's floor plan (or its map data) is needed. With 
 
 This guide isn't affiliated with or endorsed by the mall.
 
+### Surroundings
+
+`data/surroundings.json` holds building footprints, heights and streets around the mall from [Overture Maps](https://overturemaps.org) release 2026-11-18.0. That data combines OpenStreetMap (ODbL, © OpenStreetMap contributors) with open machine-learned building footprints (CDLA Permissive 2.0). Google Maps' own building data can only be used through its paid Maps APIs under Google's terms, so this guide uses the same kind of open map data instead.
+
+The scripts in `tools/` rebuild the file: `fetch_overture_buildings.py` and `fetch_overture_roads.py` read Overture's public S3 bucket with pyarrow, and `gen_surroundings.py` projects everything into the 3D scene's frame (the mall's long axis is 100 world units). Heights come from the data where it has them, otherwise from floor counts (3.6 m a floor), otherwise from an estimate based on footprint size. Those estimated buildings are flagged with `e: 1`.
+
+### Shop pages
+
+`SHOP_PAGES` in `data/mall.js` maps 24 shops to their page addresses on the mall's website. Only addresses seen in search results are listed; none are guessed.
+
 ## Files
 
 | Path | What it does |
@@ -59,5 +71,6 @@ This guide isn't affiliated with or endorsed by the mall.
 | `js/wallet.js` | Membership, virtual parking tickets and slips, stored in the browser |
 | `js/map2d.js` | SVG floor-plan renderer with pan and zoom |
 | `js/view3d.js` | three.js 3D view: building exterior, interior floors, route and follow camera |
+| `data/surroundings.json`, `tools/` | Real neighbourhood buildings and streets (Overture Maps), and the scripts that build them |
 | `vendor/` | three.js r170 and qrcode-generator 1.4.4 (both MIT licence) |
 | `.mcp.json` | Playwright MCP server for Claude Code |

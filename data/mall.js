@@ -24,6 +24,20 @@ export const SOURCES = {
   wl: "Wanderlog listing",
 };
 
+// Shop pages on the mall's own website (www.sandtoncity.com/shops/<slug>/).
+// Only slugs seen in search results are listed; other shops link to the
+// mall's home page instead of a guessed address.
+export const MALL_SITE = "https://www.sandtoncity.com/";
+export const SHOP_PAGES = {
+  "Absa": "absa", "Standard Bank": "standard-bank", "Capitec": "capitec-bank", "Vodacom 4U": "vodacom-4u",
+  "MTN": "mtn", "MTN Direct": "mtn-direct", "Checkers Hyper": "checkers-hyper", "Woolworths": "woolworths",
+  "Clicks": "clicks", "Dis-Chem": "dischem", "Sportscene": "sportscene", "Cotton On": "cotton-on",
+  "Exclusive Books": "exclusive-books", "Edgars": "edgars", "Montblanc": "montblanc", "Cartier": "cartier",
+  "Tod's": "tods", "Louis Vuitton": "louis-vuitton", "Boss": "boss-hugo-boss", "Hugo Boss": "boss-hugo-boss",
+  "Mugg & Bean": "mugg-bean", "Truworths": "truworths", "Zara": "zara", "Foschini": "foschini",
+};
+export const shopPage = (name) => SHOP_PAGES[name] ? `${MALL_SITE}shops/${SHOP_PAGES[name]}/` : null;
+
 export const MALL = {
   name: "Sandton City",
   subtitle: "Unofficial walkthrough guide",
