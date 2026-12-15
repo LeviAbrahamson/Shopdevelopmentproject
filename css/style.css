@@ -590,7 +590,7 @@ body { font-feature-settings: "cv11", "ss01"; letter-spacing: -.005em; }
   .map2d { height: calc(100dvh - var(--sheet-h, 46vh) - var(--top-h) - var(--gap) * 2 - 60px); }
   .map-tools, .walkbar { bottom: calc(var(--sheet-h, 46vh) + var(--gap)); }
   .map-credit { right: auto; left: var(--gap); bottom: calc(var(--sheet-h, 46vh) + var(--gap)); max-width: 60vw; text-align: left; font-size: 9.5px; }
-  .label3d.ext.mall, .label3d.ext.tower, .label3d.ext.north { visibility: visible !important; }
+  .label3d.ext.mall, .label3d.ext.north { visibility: visible !important; }
   .topbar { gap: 8px; }
   .view-toggle button { padding: 6px 9px; }
   .stepfree { font-size: 12px; gap: 6px; white-space: nowrap; }
