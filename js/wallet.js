@@ -43,7 +43,7 @@ export function validMember(numStr) {
   const n = numStr.replace(/\D/g, "");
   return n.length === 12 && luhn(n.slice(0, 11)) === +n[11];
 }
-export const formatMember = (n) => `SCG ${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8, 12)}`;
+export const formatMember = (n) => `CNC ${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8, 12)}`;
 
 export function createMember(w, { name, plate }) {
   const body = "7" + digits(10);
@@ -75,7 +75,7 @@ export function exitBoom(w) {
   const t = activeTicket(w); if (!t) return null;
   t.exitAt = new Date().toISOString(); t.fee = feeFor(hoursParked(t)); save(w); return t;
 }
-export const ticketPayload = (t) => `SCGDEMO|T${t.number}|M${t.member || "-"}|IN${t.entryAt}`;
+export const ticketPayload = (t) => `CONCOURSE-DEMO|T${t.number}|M${t.member || "-"}|IN${t.entryAt}`;
 
 // Slips: a slip is matched to the member, and to the parking visit it fell in.
 export function addSlip(w, { shopId, shopName, category, items, total, at }) {

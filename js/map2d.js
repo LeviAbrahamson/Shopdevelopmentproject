@@ -24,9 +24,9 @@ export function createMap2D(svg, mall, MALL, on) {
   const defs = el("defs", {}, svg);
   defs.innerHTML = `
     <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <filter id="softshadow" x="-10%" y="-10%" width="130%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity=".5"/></filter>
-    <radialGradient id="plazaGrad"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></radialGradient>
-    <linearGradient id="floorGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c2030"/><stop offset="1" stop-color="#141722"/></linearGradient>`;
+    <filter id="softshadow" x="-10%" y="-10%" width="130%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#3b3226" flood-opacity=".12"/></filter>
+    <radialGradient id="plazaGrad"><stop offset="0" stop-color="#9a7442" stop-opacity=".1"/><stop offset="1" stop-color="#9a7442" stop-opacity=".02"/></radialGradient>
+    <linearGradient id="floorGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f2efe9"/></linearGradient>`;
 
   const world = el("g", { class: "world" }, svg);
   let layer = null;
@@ -62,7 +62,7 @@ export function createMap2D(svg, mall, MALL, on) {
       const match = shop.vacant ? false :
         (!s.category || shop.category === s.category) && (!q || shop.name.toLowerCase().includes(q) || (cat && cat.label.toLowerCase().includes(q)));
       const g = el("g", { class: `shop${shop.vacant ? " vacant" : ""}${match ? "" : " dim"}${s.selected === shop.id ? " selected" : ""}${s.tripIds?.includes(shop.id) ? " in-trip" : ""}`, "data-id": shop.id, tabindex: shop.vacant ? -1 : 0, role: shop.vacant ? "presentation" : "button", "aria-label": shop.vacant ? "" : `${shop.name}, ${cat.label}, unit ${shop.unit}` }, layer);
-      g.style.setProperty("--c", cat ? cat.color : "#555b6e");
+      g.style.setProperty("--c", cat ? cat.color : "#9a9ea8");
       const { x, y, w, h } = shop.rect;
       el("rect", { x, y, width: w, height: h, rx: 8, class: "shop-box" }, g);
       // label

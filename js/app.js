@@ -580,10 +580,11 @@ function ticketView() {
     html += `
       <div class="ticket" id="ticket">
         <div class="ticket-top">
-          <div><small>Virtual parking ticket</small><b>${esc(t.entrance)}</b></div>
+          <div><small>Virtual parking ticket · Concourse</small><b>${esc(t.entrance)}</b></div>
           <span class="live"><i></i>Parked</span>
         </div>
-        <div class="ticket-qr" aria-label="Ticket QR code">${qrSvg(W.ticketPayload(t))}</div>
+        <div class="demo-stamp">Demo · not valid at the mall</div>
+        <div class="ticket-qr" aria-label="Demo ticket QR code">${qrSvg(W.ticketPayload(t))}</div>
         <div class="ticket-no">${esc(t.number.replace(/(\d{4})(?=\d)/g, "$1 "))}</div>
         <div class="ticket-grid">
           <div><small>Entered</small><b>${fmtTime(t.entryAt)}</b></div>
@@ -636,13 +637,13 @@ function memberView() {
   const spent = wallet.slips.reduce((a, s) => a + s.total, 0);
   return `
     <div class="member-card">
-      <div class="mc-top"><span class="mc-logo">SC</span><span>Guide member</span></div>
+      <div class="mc-top"><span class="mc-logo">C</span><span>Concourse member</span><span class="demo-stamp">Demo · not valid at the mall</span></div>
       <div class="mc-number">${esc(W.formatMember(m.number))}</div>
       <div class="mc-bottom">
         <div><small>Member</small><b>${esc(m.name || "Guest")}</b></div>
         <div><small>Since</small><b>${fmtDate(m.createdAt)}</b></div>
       </div>
-      <div class="mc-qr">${qrSvg("SCGMEMBER|" + m.number, 3)}</div>
+      <div class="mc-qr">${qrSvg("CONCOURSE-DEMO-MEMBER|" + m.number, 3)}</div>
     </div>
     <p class="w-hint">At the till, show this card or give your number. The shop's slip is sent to your pass and matched to your visit.</p>
     <div class="stats">

@@ -1,4 +1,8 @@
-# Sandton City — unofficial walkthrough guide
+# Concourse — an unofficial walking guide to Sandton City
+
+Concourse is an independent guide. It isn't affiliated with or endorsed by Sandton City, and it deliberately uses its own name, mark and colours rather than the mall's branding. The parking ticket and membership card in "My pass" are demos and are marked "not valid at the mall".
+
+**Look and feel:** a light, warm-stone theme with charcoal text and a single bronze accent. Headings use Cormorant Garamond and the interface uses Inter. The 3D view is a daylight scene with soft shadows.
 
 An interactive mall guide for getting around efficiently:
 
