@@ -32,6 +32,8 @@ This is a front-end prototype with no server, so some parts are simulated:
 - **Till slips**: "Simulate a till slip" creates a sample slip, and you can also add slips by hand. For real slips, shops' point-of-sale systems would need to send slips to a backend under the customer's membership number.
 - **Parking tariff**: the rates are sample values, not the mall's real tariff.
 
+The plan for making these real (partners, architecture, APIs, POPIA and a phased roadmap) is in [docs/backend-plan.md](docs/backend-plan.md).
+
 ## Data
 
 `data/mall.js` holds the floors, shops, categories and entrances. **It is sample data.** The shop names are typical tenants, but their floors, unit numbers, positions and hours are illustrative, not the mall's real layout. To use real data, replace the shop lists in that file. `js/layout.js` places shops into unit slots in list order, and also defines the concourses, escalators and lifts.
