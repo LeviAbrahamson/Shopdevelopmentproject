@@ -80,3 +80,7 @@ The scripts in `tools/` rebuild the file: `fetch_overture_buildings.py` and `fet
 | `data/surroundings.json`, `tools/` | Real neighbourhood buildings and streets (Overture Maps), and the scripts that build them |
 | `vendor/` | three.js r170 (with its `BufferGeometryUtils` add-on) and qrcode-generator 1.4.4 (both MIT licence) |
 | `.mcp.json` | Playwright MCP server for Claude Code |
+
+## 360° tour
+
+`tour/` is a photoreal 360° walkthrough: 56 panoramas rendered in Blender (Cycles), 3072 × 1536 each, viewed with three.js. Drag to look around, tap the floor arrows to move, ride the escalators between levels, or search a shop and choose "Walk me there". The building, fit-outs and lighting are a generic reconstruction, not photos of the real mall. Each panorama is stored as a small script (`tour/pano/vNN.js`) so the tour also works when opened straight from disk.
