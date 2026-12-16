@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concourse 3D map · unofficial Sandton City guide</title>
+<meta name="claude:search" content="An unofficial concept demo of a shopping mall visitor app using a Johannesburg mall as the example: a 3D stacked floor plan of four levels with about 160 shops listed by their published shop numbers, which you rotate and zoom or walk through in first person, with walking routes drawn in 3D across escalators and landmark directions. Includes a shop directory with search and categories and example offers. Looks like a 3D indoor wayfinding kiosk.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121317);--ink:light-dark(#15171c,#f2f2f0);--mute:light-dark(#5b606d,#a6aab4);
+--line:light-dark(#e2e3e8,#2b2e36);--panel:light-dark(#f4f4f6,#1b1d23);--sky:light-dark(#e9ecf2,#171a21);
+--head:#15171c;--acc:#ff5a36;--acc2:light-dark(#d93d1a,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--head);color:#fff;padding:18px max(16px,4vw)}
+.hd{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(30px,4vw,44px)}
+header p{margin:4px 0 0;color:#c4c7cf;font-size:15px}
+#q{width:min(420px,100%);height:48px;border-radius:24px;border:0;padding:0 20px;font-size:16px;background:#fff;color:#15171c}
+main{max-width:1240px;margin:auto;padding:20px max(16px,4vw) 48px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--panel);border-radius:24px;padding:4px}
+.seg button{border:0;background:none;height:40px;padding:0 14px;border-radius:20px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label.from{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px;max-width:260px}
+.stage{position:relative;height:clamp(440px,64vh,720px);border-radius:18px;overflow:hidden;background:var(--sky)}
+#scene{position:absolute;inset:0;touch-action:none}
+#scene canvas{display:block}
+.views{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+.views button{width:48px;height:44px;border-radius:12px;border:0;background:var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:700;font-size:14px}
+.walkhud{position:absolute;inset:0;pointer-events:none}
+.walkhud[hidden]{display:none}
+.walkhud>*{pointer-events:auto}
+#info{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(21,23,28,.86);color:#fff;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;max-width:calc(100% - 140px);text-align:center}
+.pad{position:absolute;left:14px;bottom:56px;display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
+.pad button,.wbtn{border:0;border-radius:14px;background:rgba(21,23,28,.86);color:#fff;font-weight:700;font-size:20px;user-select:none;-webkit-user-select:none;touch-action:none}
+.pad [data-k=f]{grid-column:2}.pad [data-k=l]{grid-column:1;grid-row:2}.pad [data-k=b]{grid-column:2;grid-row:2}.pad [data-k=r]{grid-column:3;grid-row:2}
+.wacts{position:absolute;right:14px;bottom:56px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.wbtn{height:46px;padding:0 16px;font-size:15px}
+.wbtn.hot{background:var(--acc)}
+.cross{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+.hint{position:absolute;left:12px;bottom:12px;background:var(--bg);border-radius:10px;padding:6px 12px;font-size:13px;color:var(--mute);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-weight:600;text-align:center;padding:20px}
+.lower{display:grid;gap:24px;grid-template-columns:minmax(0,1fr);margin-top:20px}
+@media(min-width:900px){.lower{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}#list{max-height:560px;overflow:auto}}
+.route{display:grid;gap:14px;align-content:start}
+.big{font-family:Outfit,sans-serif;font-size:44px;font-weight:700;line-height:1}
+.big small{font-size:17px;font-weight:500;color:var(--mute)}
+.sum p{margin:6px 0 0;color:var(--mute)}
+ol{margin:0;padding-left:22px}
+ol li{padding:3px 0}
+ol li.esc,ol li.fin{font-weight:600}ol li span{font-weight:400;color:var(--mute)}
+.btn{border:0;background:var(--acc);color:#fff;height:44px;padding:0 18px;border-radius:22px;font-weight:600}
+.btn.ghost{background:var(--panel);color:var(--ink)}
+.btn.sm{padding:0 14px;font-size:15px}
+#side{background:var(--panel);border-radius:16px;padding:16px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:0;height:44px;border-radius:12px;background:none;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--bg);height:40px;padding:0 14px;border-radius:20px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.item{background:var(--bg);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;border:2px solid transparent;width:100%;text-align:left}
+.item.sel{border-color:var(--acc)}
+.sw{flex:none;width:14px;height:40px;border-radius:4px}
+.item b{display:block;font-weight:600}
+.item span{color:var(--mute);font-size:14px}
+.tag,.item .tag{font-size:13px;font-weight:600;color:var(--acc2)}
+.card{background:var(--bg);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:28px;margin:2px 0 6px}
+.card p{margin:6px 0}
+.meta{color:var(--mute);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.off{background:var(--bg);border-radius:12px;padding:14px}
+.off h3{font-size:20px;margin:2px 0 4px}
+.off p{margin:4px 0;font-size:15px}
+.code{font-weight:700;border:1.5px dashed var(--acc);color:var(--acc2);padding:2px 8px;border-radius:6px;font-size:14px}
+.ends{font-size:14px;color:var(--mute)}
+.soon{color:var(--acc2);font-weight:600}
+.empty{color:var(--mute);padding:16px 4px}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+.plan{background:linear-gradient(135deg,#1d2028,#2a2f3b);color:#fff;border-radius:18px;padding:18px;margin-bottom:18px;display:grid;gap:12px}
+.plan h2{font-size:26px}.plan .sub{margin:2px 0 0;color:#c4c7cf;font-size:15px}
+.prow{display:flex;gap:8px;flex-wrap:wrap}
+#pq{flex:1 1 260px;height:48px;border-radius:24px;border:0;padding:0 20px;font-size:16px;background:#fff;color:#15171c}
+.plan .chips button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#fff}
+.pgrid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.pgrid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.pbox{background:rgba(255,255,255,.06);border-radius:14px;padding:12px}
+.pbox h3{font-size:17px;margin-bottom:8px;font-family:Inter,sans-serif;font-weight:700}
+.sug{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}
+.sug:first-of-type{border-top:0}
+.sug b{display:block}.sug small{color:#c4c7cf;font-size:13px;display:block}
+.sug .sw{height:34px}
+.addb{flex:none;border:0;border-radius:18px;height:36px;padding:0 14px;font-weight:600;background:var(--acc);color:#fff}
+.addb[aria-pressed=true]{background:rgba(255,255,255,.16)}
+.stops{list-style:none;margin:0;padding:0;counter-reset:st;display:grid;gap:6px}
+.stops li{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.07);border-radius:10px;padding:6px 8px 6px 10px}
+.stops li::before{counter-increment:st;content:counter(st);flex:none;width:24px;height:24px;border-radius:50%;background:#fff;color:#15171c;font-weight:800;font-size:13px;display:grid;place-items:center}
+.stops li span{flex:1}.stops li small{color:#c4c7cf}
+.xb{border:0;background:none;color:#c4c7cf;font-size:20px;width:36px;height:36px;border-radius:8px}
+.loop{display:flex;gap:8px;align-items:center;font-size:15px;margin:10px 0}
+.loop input{width:20px;height:20px;accent-color:var(--acc)}
+.pnote{font-size:13px;color:#aeb2bb;margin:6px 0 0}
+.hrs{margin:12px 0 4px;display:grid;gap:4px}
+.hrs h4{margin:0 0 2px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hrs h4 span{text-transform:none;letter-spacing:0;font-size:14px;font-weight:700}
+.opn{color:#1e8e4e}.cls{color:var(--acc2)}
+.hrs div{display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:3px 0;border-bottom:1px solid var(--line)}
+.hrs div>span:first-child{color:var(--mute)}.hrs div>span:last-child{text-align:right}
+.hrs div.today{font-weight:700}.hrs div.today>span:first-child{color:var(--ink)}
+.hrs a{color:var(--acc2)}
+.stock{margin:10px 0 4px;display:grid;gap:6px}
+.stock h4{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.stock div{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.stock b{font-size:14px;min-width:110px}
+.pill{display:inline-block;background:var(--panel);border-radius:12px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+ol li.hdr{list-style:none;margin:10px 0 2px -22px;font-family:Outfit,sans-serif;font-weight:700;font-size:18px}
+</style>
+</head>
+<body>
+<header><div class="hd">
+  <div><h1>Concourse 3D</h1><p>Unofficial · not affiliated with Sandton City · <a href="./" style="color:#ffb59f">Guide</a> · plan your visit · 3D map from published shop numbers · <a href="tour/index.html" style="color:#ffb59f;font-weight:600">360° rendered tour</a></p></div>
+  <input id="q" type="search" placeholder="Search shops, food, shop numbers" aria-label="Search shops">
+</div></header>
+<main>
+  <section class="plan" id="plan" aria-label="Plan your visit">
+    <div><h2>Plan your visit</h2><p class="sub">Say what you want to buy. Add the shops you like and we work out the quickest order to visit them.</p></div>
+    <div class="prow"><input id="pq" type="search" placeholder="What do you want to buy? e.g. running shoes, phone charger" aria-label="What do you want to buy"><button class="btn" id="pgo">Suggest shops</button></div>
+    <div class="chips" id="pchips"></div>
+    <div class="pgrid">
+      <div class="pbox" id="psug"></div>
+      <div class="pbox"><h3>My stops</h3><ul class="stops" id="pstops"></ul>
+        <label class="loop"><input type="checkbox" id="ploop"> Finish back where I start</label>
+        <div class="row"><button class="btn" id="pbuild">Build fastest route</button><button class="btn ghost sm" id="pclear" style="background:rgba(255,255,255,.12);color:#fff">Clear stops</button></div>
+        <p class="pnote">Starts from the “From” point under the map. Product ranges are typical for each store, not live stock.</p></div>
+    </div>
+  </section>
+  <section id="mapsec" aria-label="3D floor map">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Level" id="floors"></div>
+      <label class="from" for="from">From <select id="from"></select></label>
+      <button class="btn ghost sm" id="clear">Clear route</button>
+    </div>
+    <div class="stage">
+      <div id="scene" aria-label="3D floor plan, drag to rotate, scroll or pinch to zoom"></div>
+      <div id="load">Loading 3D map…</div>
+      <div class="views" role="group" aria-label="Camera">
+        <button id="vIn" aria-label="Zoom in">+</button><button id="vOut" aria-label="Zoom out">−</button><button id="v3d" aria-label="Angled view">3D</button><button id="vTop" aria-label="Top view">Top</button><button id="vFit" aria-label="Show route">Route</button><button id="vWalk" aria-label="Walk in first person">Walk</button>
+      </div>
+      <div class="walkhud" id="hud" hidden>
+        <div class="cross"></div><div id="info">Walking</div>
+        <div class="pad" aria-label="Move"><button data-k="f" aria-label="Walk forward">↑</button><button data-k="l" aria-label="Turn left">↶</button><button data-k="b" aria-label="Walk back">↓</button><button data-k="r" aria-label="Turn right">↷</button></div>
+        <div class="wacts"><div id="escs" class="wacts" style="position:static"></div><button class="wbtn hot" id="wRoute">Walk the route</button><button class="wbtn" id="wExit">Exit walk</button></div>
+      </div>
+      <div class="hint"><span id="hintT">Drag to rotate · right-drag or two fingers to move · scroll or pinch to zoom · tap a shop · Walk for first person</span></div>
+    </div>
+  </section>
+  <div class="lower">
+    <section class="route" id="route" aria-label="Directions"></section>
+    <aside id="side">
+      <div id="detail"></div>
+      <div class="tabs" role="group" aria-label="View">
+        <button id="tShops" aria-pressed="true">Shops</button><button id="tOffers" aria-pressed="false">Offers</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <ul class="list" id="list"></ul>
+    </aside>
+  </div>
+  <p class="note">Unofficial concept, not affiliated with Sandton City. Shop names and shop numbers come from the Sandton City online directory (searched December 2026); where two directory pages disagree, one was chosen. Shop positions are a reconstruction: shops sit in shop-number order, and the corridor shapes, escalators, entrances and level order are assumptions, not the official floor plan. Opening hours are the centre’s published trading hours and phone numbers come from its online directory (both checked December 2026); confirm before relying on them. All offers are placeholders.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+{
+const CATS=[['All','#000'],['Fashion','#ffc4d3'],['Luxury','#e3cf9f'],['Jewellery & watches','#d9c7ff'],['Sport','#ffcc99'],['Kids & toys','#bfe6ff'],['Food','#fff09a'],['Tech','#b9c9ff'],['Home & gifts','#c8f0c0'],['Beauty & health','#b8efe6'],['Banking & services','#dde0e6']];
+const ccol=c=>CATS.find(x=>x[0]===c)[1];
+const FLOORS=[{n:1,name:'Banking level'},{n:2,name:'Lower level'},{n:3,name:'Upper level'},{n:4,name:'Food court'}];
+const fname=n=>FLOORS.find(f=>f.n===n).name;
+const Y=600,FH=170,SH=36;
+const C=(id,f,name,label,a,b,sides)=>({id,f,name,label,a,b,sides});
+const sd=(spans,dep)=>({spans,dep});
+const CORR=[
+C('b',1,'the banking level mall','Banking level mall',[500,Y],[1500,Y],{N:sd([[500,1500]],130),S:sd([[500,1500]],130)}),
+C('lm',2,'the lower mall','Lower mall',[60,Y],[1940,Y],{N:sd([[60,1940]],130),S:sd([[60,1480]],130)}),
+C('l3',2,'the 300 wing','300 wing',[1650,Y],[1650,1500],{W:sd([[Y+30,1500]],130),E:sd([[Y+30,1500]],130)}),
+C('um',3,'the upper mall','Upper mall',[60,Y],[1940,Y],{N:sd([[60,770],[1130,1940]],130),S:sd([[60,1480]],130)}),
+C('dw',3,'Diamond Walk','Diamond Walk',[950,Y],[950,0],{W:sd([[Y-30,0]],140),E:sd([[Y-30,0]],140)}),
+C('u3',3,'the 300 wing','300 wing',[1650,Y],[1650,1500],{W:sd([[Y+30,1500]],130),E:sd([[Y+30,1500]],130)}),
+C('fc',4,'the food court','Food court',[700,Y],[1300,Y],{N:sd([[700,1300]],130),S:sd([[700,1300]],130)})];
+const cor=id=>CORR.find(c=>c.id===id);
+/* name, shop number, category: shop numbers from the Sandton City online directory */
+const BS='Banking & services',FA='Fashion',LU='Luxury',JW='Jewellery & watches',SP='Sport',KI='Kids & toys',FO='Food',TE='Tech',HO='Home & gifts',BE='Beauty & health';
+const RAW=[
+['Master Currency','B2B',BS],['Absa','B6',BS],['Nedbank','B10',BS],['FNB','B11',BS],['Bang & Olufsen','B12',TE],['Standard Bank','B15',BS],['Häagen-Dazs','B17',FO],['Carrol Boyes','B18',HO],['Franco International','B23',BE],['Lovisa','B26A',JW],['X Trend','B27',FA],['Vodacom 4U','B28A',TE],['Travelex','B36A',BS],['iStore','BC37A',TE],['Nando’s','B37',FO],['Walnut Grove','B38',FO],['The Real Repair Co','BC02B',TE],['Lumina Optique','BC34A',BE],['Design Studio','BC34B',JW],
+['Checkers Hyper','L0A',FO],['Woolworths','L0D',FA],['Loads of Living','L1',HO],['McDonald’s','L2',FO],['Chefs ’n Icers','L3',HO],['Forever New','L8',FA],['Desigual','L10',FA],['Huawei','L12',TE],['MTN Direct','L13',TE,'checkers-hyper-l0a'],['Sportscene','L13A',SP],['Bidvest Bank','L14B',BS],['The Optical Centre','L14D',BE],['Capitec','L14E',BS],['Wimpy','L14F',FO],['Bella Luna','L15B',JW],['Levi’s','L18',FA],['Xiaomi','L21',TE],['Samsung','L23',TE],['Epossivel Hair & Beauty','L23A/B',BE],['Factorie','L27',FA],['HerTrends Salon','L31B',BE],['Pars Silver','L33',JW],['Sissy Boy','L36',FA],['Move On','L37',FA],['Rosella','L38D',FA],['Markham','L40C',FA],['GX & Co','L45',FA],['Exclusive Books','L50B',HO],['MAC','L51B',BE],['Calvin Klein Jeans','L51B',FA],['Nike','L52/53',SP],['LEGO','L56A',KI],['Armani Exchange','L59',FA],['Kryolan','L61',BE],['Daniel Wellington','L63',JW],['Casa Das Natas','L64',FO],['Vans','L68',SP],['Archive','L70',SP],['Alpha Industries','L73A',FA],['Helly Hansen','L73B',SP],['Torga Optical','L77',BE],['Clicks Pharmacy','L79',BE],['Toy Kingdom','L81',KI],
+['Nespresso','L301',FO],['Mr Price','L303',FA],['MRP Sport','L304',SP],['Ackermans','L306',FA],['Jet','L307/308',FA],['New Balance','L317',SP],['Puma','L318',SP],['Visual Concepts','L319',BE],['Dis-Chem','L320',BE],['Franco Blow Dry Bar','L321A',BE],['Burnt','L325',SP],['Skechers','L326',SP],['Incredible Connection','L330',TE],['Yokico','L331',KI],['Columbia','L332',SP],['Salomon','L333',SP],['Mr Price Home','L334',HO],['Yuppiechef','L337',HO],['Le Creuset','L339',HO],
+['Edgars','U0A',FA],['Woolworths','U0D',FA],['Dermalogica','U1/U2B',BE],['Mango','U5A',FA],['Eye.Max Optometrist','U6E',BE],['Nicci','U11A',FA],['Patek Philippe','U11A',JW],
+['Montblanc','U12A',LU],['Cartier','U13',LU],['Gucci','U15',LU],['Burberry','U16',LU],['Ferragamo','U17',LU],['Versace','U18',LU],['Alexander McQueen','U18A',LU],['Giorgio Armani','U21',LU],['Jimmy Choo','U21A',LU],['Ermenegildo Zegna','U22',LU],['Tod’s','U23',LU],['Dolce & Gabbana','U24',LU],['Louis Vuitton','U25',LU],['Bvlgari','U28',LU],
+['Armani Emporium','U32',FA],['Boss','U33',FA],['Mugg & Bean','U35',FO],['Starbucks','U40',FO],['Bogart Man','U44',FA],['Beauty on Tapp','U48',BE],['Vodacom Shop','U55',TE],['American Swiss','U60',JW],['Poetry','U61C',FA],['Truworths','U66',FA],['Bally','U75A',LU],['Browns The Diamond Store','U76A',JW],['Breitling','U76B',JW],['Elegance Jewellers','U77/78',JW],['Panerai','U78',JW],['Skins Cosmetics','U79',BE],['Chanel','U81A',LU],['African Bank','U83',BS],['Cape Union Mart','U85',SP],['Bras N Things','U86',FA],['Earthchild','U86A',KI],['Koco Bino','U86B',KI],['Queenspark','U93',FA],['H&M Home','U94',HO],['Cotton On Kids','U96',KI],['Baby City','U100/101',KI],['Sorbet','U102',BE],['H&M','U103',FA],['Keedo','U104',KI],
+['Naartjie','U301',KI],['Zara','U302/303',FA],['Foschini','U304',FA],['@Home','U307',HO],['Sportsmans Warehouse','U309',SP],['Doppio Zero','U310',FO],['Second Story','U311/312',FO],['Paloma','U315',FA],['Antony Morato','U315',FA],['Jack Friedman','U316',JW],['adidas','U317C',SP],['Dior','U319/20',LU],['Pandora','U324',JW],['L’Occitane','U325',BE],['Volpes','U326',HO],['Country Road','U328/9',FA],['YDE','U331',KI],['Identity','U332',FA],
+['Akhalwaya’s','F1',FO],['Ocean Basket','F3',FO],['Steers','F4',FO],['Golden Rose','F5',FO],['Fishaways','F7',FO],['Anat Falafel & Schwarma','F8',FO],['Kauai','F11',FO],['Debonairs Pizza','F13',FO],['KFC','FC02',FO],['Now Now','FC12',FO]];
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const parse=c=>{const m=c.match(/^([A-Z]+)(\d+)(.*)$/);return{p:m[1],n:+m[2],x:m[3]}};
+const SHOPS=RAW.map(([name,code,cat,near])=>{const{p,n}=parse(code),f=p[0]==='B'?1:p==='L'?2:p==='U'?3:4;
+  const corr=f===1?'b':f===4?'fc':f===2?(n>=300?'l3':'lm'):(n>=300?'u3':n>=12&&n<=28?'dw':'um');
+  return{id:slug(name+'-'+code),name,code,cat,floor:f,corr,near,hours:'09:00-19:00'}});
+const cmp=(a,b)=>{const A=parse(a.code),B=parse(b.code);return A.p.localeCompare(B.p)||A.n-B.n||A.x.localeCompare(B.x)};
+const horiz=c=>c.a[1]===c.b[1];
+function mkGeo(c,k,dep,q0,q1){const lo=Math.min(q0,q1)+3,hi=Math.max(q0,q1)-3,mid=(lo+hi)/2;
+  if(horiz(c)){const cy=c.a[1],N=k==='N';return{x:lo,w:hi-lo,y:N?cy-30-dep:cy+30,h:dep,door:[mid,N?cy-30:cy+30],at:[mid,cy]}}
+  const cx=c.a[0],W=k==='W';return{y:lo,h:hi-lo,x:W?cx-30-dep:cx+30,w:dep,door:[W?cx-30:cx+30,mid],at:[cx,mid]}}
+CORR.forEach(c=>{const list=SHOPS.filter(s=>s.corr===c.id).sort(cmp),sides=Object.keys(c.sides),per={},cap={};
+  sides.forEach(k=>{per[k]=[];cap[k]=c.sides[k].spans.reduce((n,[a,b])=>n+Math.abs(b-a),0)});
+  list.filter(s=>!s.near).forEach(s=>{let best=sides[0];sides.forEach(k=>{if((per[k].length+1)/cap[k]<(per[best].length+1)/cap[best])best=k});per[best].push(s)});
+  list.filter(s=>s.near).forEach(s=>{const k=sides.find(k=>per[k].some(x=>x.id===s.near))||sides[0],i=per[k].findIndex(x=>x.id===s.near);per[k].splice(i+1,0,s)});
+  sides.forEach(k=>{const{spans,dep}=c.sides[k],arr=per[k];let idx=0;
+    spans.forEach(([p0,p1],j)=>{const cnt=j===spans.length-1?arr.length-idx:Math.round(arr.length*Math.abs(p1-p0)/cap[k]);
+      for(let i=0;i<cnt;i++){const s=arr[idx];s.side=k;s.slot=idx++;s.g=mkGeo(c,k,dep,p0+(p1-p0)*i/cnt,p0+(p1-p0)*(i+1)/cnt)}})})});
+const P='Placeholder offer to show how promotions would look.';
+const OFFERS=[['edgars-u0a','25% off winter jackets','2026-12-24',''],['istore-bc37a','Free screen protector with a new phone','2027-01-05','DEMO1'],['kauai-f11','Free smoothie upgrade before 11:00','2026-12-20',''],['exclusive-books-l50b','Buy 2 books, get the third half price','2026-12-31',''],['clicks-pharmacy-l79','R100 off fragrance gift sets','2026-12-23',''],['zara-u302-303','End-of-season sale, up to 40% off','2027-01-10',''],['nando-s-b37','Kids eat free on weekdays','2027-01-31',''],['adidas-u317c','Free name printing on jerseys','2026-12-31','DEMO2']].map(([shop,t,ends,code],i)=>({id:'o'+i,shop,title:'Example: '+t,detail:P,ends,code}));
+const STARTS={rivonia:{name:'Rivonia Road entrance',short:'Rivonia Rd entrance',floor:2,p:[60,Y],off:[-30,0],yaw:0},square:{name:'Nelson Mandela Square bridge',short:'To Nelson Mandela Sq',floor:3,p:[1940,Y],off:[30,0],yaw:Math.PI},hotels:{name:'Sandton Sun & InterContinental link',short:'To Sandton Sun',floor:3,p:[950,0],off:[0,-30],yaw:Math.PI/2},parking:{name:'Parking entrance',short:'Parking',floor:1,p:[500,Y],off:[-30,0],yaw:0}};
+const ESCS=[[760,Y],[1300,Y]],M=0.2;
+const shop=id=>SHOPS.find(s=>s.id===id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let saved=[];try{saved=JSON.parse(localStorage.getItem('sandton-demo-saved2')||'[]')}catch(e){}
+const S={mode:'single',floor:3,from:'rivonia',to:'cartier-u13',sel:'cartier-u13',tab:'shops',cat:'All',q:'',onlySaved:false};
+const $=id=>document.getElementById(id);
+
+/* walking graph */
+const NODES={};const nk=(f,p)=>f+':'+p[0]+','+p[1];
+function node(f,p){const k=nk(f,p);return NODES[k]||(NODES[k]={k,f,p,e:[]})}
+function link(a,b,w,m){a.e.push({n:b,w,m});b.e.push({n:a,w,m})}
+const onC=(c,p)=>horiz(c)?p[1]===c.a[1]&&p[0]>=Math.min(c.a[0],c.b[0])&&p[0]<=Math.max(c.a[0],c.b[0]):p[0]===c.a[0]&&p[1]>=Math.min(c.a[1],c.b[1])&&p[1]<=Math.max(c.a[1],c.b[1]);
+CORR.forEach(c=>{const pts=[c.a,c.b,...SHOPS.filter(s=>s.corr===c.id).map(s=>s.g.at),...ESCS.filter(p=>onC(c,p)),...Object.values(STARTS).filter(s=>s.floor===c.f&&onC(c,s.p)).map(s=>s.p),...CORR.filter(d=>d.f===c.f&&d!==c&&onC(c,d.a)).map(d=>d.a)];
+  const ax=horiz(c)?0:1,u=[...new Map(pts.map(p=>[p.join(),p])).values()].sort((a,b)=>a[ax]-b[ax]);
+  u.forEach((p,i)=>{if(i)link(node(c.f,u[i-1]),node(c.f,p),Math.abs(p[ax]-u[i-1][ax]),{c:c.id})})});
+SHOPS.forEach(s=>link(node(s.floor,s.g.door),node(s.floor,s.g.at),30,{door:s.id}));
+FLOORS.slice(1).forEach(F=>ESCS.forEach(p=>link(node(F.n-1,p),node(F.n,p),60,{esc:1})));
+function dijkstra(a,b){const d={[a.k]:0},prev={},done=new Set,all=Object.values(NODES);
+  while(true){let u=null;all.forEach(n=>{if(!done.has(n.k)&&d[n.k]!=null&&(!u||d[n.k]<d[u.k]))u=n});if(!u)return null;if(u===b)break;done.add(u.k);
+    u.e.forEach(({n,w,m})=>{const nd=d[u.k]+w;if(d[n.k]==null||nd<d[n.k]){d[n.k]=nd;prev[n.k]={u,m}}})}
+  const path=[{n:b}];let k=b.k;while(prev[k]){path[0].m=prev[k].m;path.unshift({n:prev[k].u});k=prev[k].u.k}
+  return{path,len:d[b.k]}}
+function today(){const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+function parseD(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
+function daysLeft(o){return Math.round((parseD(o.ends)-today())/864e5)}
+function liveOffers(){return OFFERS.filter(o=>daysLeft(o)>=0&&shop(o.shop))}
+function startNode(id){return STARTS[id]?node(STARTS[id].floor,STARTS[id].p):node(shop(id).floor,shop(id).g.door)}
+function startFloor(id){return STARTS[id]?STARTS[id].floor:shop(id).floor}
+function along(s){return horiz(cor(s.corr))?[s.g.at[0],s.g.w]:[s.g.at[1],s.g.h]}
+function neighbours(s){const row=SHOPS.filter(x=>x.corr===s.corr&&x.side===s.side).sort((a,b)=>a.slot-b.slot),i=row.indexOf(s),[p,w]=along(s);
+  return[row[i-1],row[i+1]].filter(x=>{if(!x)return false;const[q,v]=along(x);return Math.abs(p-q)<(w+v)/2+20})}
+function betweenText(s){const n=neighbours(s);return n.length===2?`between ${n[0].name} and ${n[1].name}`:n.length?`next to ${n[0].name}`:''}
+function opposite(s){const[p]=along(s);let best=null,bd=1e9;SHOPS.filter(x=>x.corr===s.corr&&x.side!==s.side).forEach(x=>{const d=Math.abs(along(x)[0]-p);if(d<bd){bd=d;best=x}});return bd<60?best:null}
+const unit=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[dx/l,dy/l]};
+const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+const turn=(d1,d2)=>cross(d1,d2)>0?'right':'left';
+function route(from,to){
+  if(from===to)return{legs:[],nodes:[],m:0,steps:['You are already here.'],floors:[]};
+  const T=shop(to),r=dijkstra(startNode(from),pNode(to));if(!r)return null;
+  const Pt=r.path,G=[];
+  for(let i=0;i<Pt.length-1;i++){const a=Pt[i].n,b=Pt[i+1].n,m=Pt[i+1].m,len=Math.hypot(b.p[0]-a.p[0],b.p[1]-a.p[1]),t=m.door?'door':m.esc?'esc':'walk',L=G[G.length-1];
+    if(t==='esc'&&L&&L.t==='esc'){L.b=b;continue}
+    if(t==='walk'&&L&&L.t==='walk'&&L.c===m.c)L.len+=len;else G.push({t,c:m.c,len,d:unit(a.p,b.p),a,b})}
+  const steps=[];let dir=null;
+  G.forEach((g,i)=>{const nx=G[i+1];
+    if(g.t==='door'&&i===0){const s=shop(from);steps.push(nx&&nx.t==='walk'?`Leave ${s.name} (${s.code}) and turn ${turn(g.d,nx.d)} into ${cor(nx.c).name}.`:`Leave ${s.name}.`);return}
+    if(g.t==='door')return;
+    if(g.t==='esc'){steps.push({esc:`Take the escalator ${g.b.f>g.a.f?'up':'down'} to the ${fname(g.b.f)}.`});dir='esc';return}
+    const name=cor(g.c).name,m=Math.max(1,Math.round(g.len*M));
+    if(i===0)steps.push(`Come in at the ${STARTS[from].name} and walk about ${m} m along ${name}.`);
+    else if(dir==='esc'||dir===null){if(m>=5)steps.push(`Walk about ${m} m along ${name}.`)}
+    else if(Math.abs(cross(dir,g.d))>.5)steps.push(`Turn ${turn(dir,g.d)} into ${name} and walk about ${m} m.`);
+    else steps.push(`Carry straight on into ${name} for about ${m} m.`);
+    dir=g.d});
+  if(!T)steps.push({fin:`You are back at the ${STARTS[to].name}.`,sub:''});else{const v=unit(T.g.at,T.g.door),bt=betweenText(T),op=opposite(T);
+  steps.push({fin:`${T.name} (shop ${T.code}) is `+(dir&&dir!=='esc'?`on your ${turn(dir,v)}`:'in front of you')+(bt?`, ${bt}.`:'.'),sub:op?`Look for it opposite ${op.name}.`:''})}
+  const nodes=Pt.map(x=>x.n);
+  return{nodes,m:Math.round(r.len*M),steps,floors:[...new Set(nodes.map(n=>n.f))]}
+}
+
+/* ---------- 3D ---------- */
+let R3=null;
+const fy=f=>(f-1)*FH;
+const SHH=30;
+function textCanvas(lines,sub,wpx,hpx,opt={}){
+  const c=document.createElement('canvas');c.width=wpx;c.height=hpx;const g=c.getContext('2d');
+  if(opt.bg){g.fillStyle=opt.bg;const r=opt.r!=null?opt.r:Math.min(wpx,hpx)*.25;g.beginPath();g.moveTo(r,0);g.arcTo(wpx,0,wpx,hpx,r);g.arcTo(wpx,hpx,0,hpx,r);g.arcTo(0,hpx,0,0,r);g.arcTo(0,0,wpx,0,r);g.fill()}
+  g.fillStyle=opt.color||'#15171c';g.textAlign='center';g.textBaseline='middle';
+  const fam=opt.serif?'Georgia, "Times New Roman", serif':'Inter, sans-serif',wt=opt.weight||700;
+  let fs=opt.fs||Math.min(hpx*.3,wpx*.2),words=lines.split(' '),rows;
+  const fit=()=>{g.font=`${wt} ${fs}px ${fam}`;rows=[];let cur='';words.forEach(w=>{const t=cur?cur+' '+w:w;if(cur&&g.measureText(t).width>wpx*.86){rows.push(cur);cur=w}else cur=t});rows.push(cur);return rows.every(r=>g.measureText(r).width<=wpx*.88)&&rows.length*fs*1.12+(sub?fs*.9:0)<=hpx*.84};
+  let guard=0;while(!fit()&&guard++<40)fs*=.9;
+  const total=rows.length*fs*1.12+(sub?fs*.85:0);let y=hpx/2-total/2+fs*.56;
+  if(opt.track)g.letterSpacing=opt.track;
+  rows.forEach(r=>{g.fillText(r,wpx/2,y);y+=fs*1.12});
+  if(sub){g.font=`600 ${fs*.6}px Inter, sans-serif`;g.globalAlpha=.6;g.fillText(sub,wpx/2,y+fs*.05)}
+  return c}
+function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+const LOOK={
+ 'Fashion':{fl:'#b98b60',wa:'#f4efe9',pal:['#22252b','#c94c4c','#e9d8c4','#3d5a80','#f2f2f2','#8a6f5c','#d4a373'],fa:'#1d1f24',tx:'#ffffff',kind:'rack'},
+ 'Luxury':{fl:'#2b2725',wa:'#4a4038',pal:['#c9a96e','#6b2d2d','#1a1a1a','#e8dcc8','#8c6b4f'],fa:'#14110f',tx:'#e2c88f',kind:'lux',serif:true},
+ 'Jewellery & watches':{fl:'#ebe6de',wa:'#f5f0e8',pal:['#d4b06a','#c0c4cc','#ffffff'],fa:'#1b1d22',tx:'#e2c88f',kind:'case',serif:true},
+ 'Sport':{fl:'#4a4e57',wa:'#30333a',pal:['#ff5a36','#f2f2f2','#2b6cff','#111111','#ffd23f','#35c48d'],fa:'#111317',tx:'#ffffff',kind:'shoe'},
+ 'Kids & toys':{fl:'#d9b48a',wa:'#fff4dc',pal:['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#c77dff'],fa:'#2b2d42',tx:'#ffffff',kind:'toy'},
+ 'Food':{fl:'#cfb390',wa:'#f3e3cc',pal:['#7a4b2a','#2f2f2f','#c8553d','#f2d0a4','#3c6e47'],fa:'#2a1d14',tx:'#ffffff',kind:'food'},
+ 'Tech':{fl:'#e6e7ea',wa:'#f6f7f9',pal:['#1c1d21','#c9ccd3','#4d7cff'],fa:'#16181c',tx:'#ffffff',kind:'tech'},
+ 'Home & gifts':{fl:'#c4a07a',wa:'#efe8dd',pal:['#7d8f69','#e9c46a','#f4f1ea','#9c6644','#264653','#e76f51'],fa:'#23201d',tx:'#ffffff',kind:'home'},
+ 'Beauty & health':{fl:'#efe8e6',wa:'#fbf4f2',pal:['#e07a8b','#f4c7c3','#ffffff','#b56576','#6d597a','#2a9d8f'],fa:'#2a2027',tx:'#ffffff',kind:'beauty'},
+ 'Banking & services':{fl:'#e3e6ea',wa:'#eef1f5',pal:['#2b4c7e','#c9d3df','#ffffff'],fa:'#1c2738',tx:'#ffffff',kind:'bank'}};
+function init3D(){
+  const host=$('scene'),T=THREE,col=h=>new T.Color(h).convertSRGBToLinear();
+  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;host.appendChild(renderer.domElement);
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,5,14000);
+  if(T.RoomEnvironment){const pm=new T.PMREMGenerator(renderer);scene.environment=pm.fromScene(new T.RoomEnvironment(),.04).texture}
+  {const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#cfdcec');gr.addColorStop(.55,'#eef2f6');gr.addColorStop(1,'#f7f3ec');g.fillStyle=gr;g.fillRect(0,0,4,256);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;scene.background=t}
+  const SKY=0xe9eef4;
+  scene.add(new T.HemisphereLight(0xffffff,0xd9d3c9,.45));const sun=new T.DirectionalLight(0xfff6ea,.75);sun.position.set(-700,1500,900);scene.add(sun);
+  const ctl=new T.OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=Math.PI*.47;ctl.minDistance=80;ctl.maxDistance=5000;ctl.screenSpacePanning=false;
+  const floors={},shopMesh={},pick=[],ENTS=[],unitBox=new T.BoxGeometry(1,1,1);
+  /* tile texture for the mall floors */
+  const tileCv=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#d8d3cb';g.fillRect(0,0,256,256);const r=rng('tiles');
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++){const v=236+Math.floor(r()*8);g.fillStyle=`rgb(${v},${v-3},${v-8})`;g.fillRect(i*128+2,j*128+2,124,124);g.globalAlpha=.08;for(let k=0;k<10;k++){g.strokeStyle='#b9b1a6';g.lineWidth=1+r()*2;g.beginPath();g.moveTo(i*128+r()*128,j*128+r()*128);g.bezierCurveTo(i*128+r()*128,j*128+r()*128,i*128+r()*128,j*128+r()*128,i*128+r()*128,j*128+r()*128);g.stroke()}g.globalAlpha=1}return c})();
+  function tileMat(w,d){const t=new T.CanvasTexture(tileCv);t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(w/36,d/36);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return new T.MeshStandardMaterial({map:t,roughness:.18,metalness:.05})}
+  function ghost(o,act){(o.detail||[]).forEach(m=>m.visible=act);o.mats.forEach(m=>{const b=m.userData.base??1;m.opacity=b*(act?1:.13);const tr=b<1||!act;if(m.transparent!==tr){m.transparent=tr;m.needsUpdate=true}m.depthWrite=act&&b>=1})}
+  FLOORS.forEach(F=>{
+    const grp=new T.Group();grp.position.y=fy(F.n);scene.add(grp);const mats=[],labels=[];floors[F.n]={grp,mats,labels};
+    const M=(kind,extra={})=>{const m=kind==='glow'?new T.MeshBasicMaterial({color:0xffffff,...extra}):new T.MeshStandardMaterial({color:0xffffff,...extra});m.userData.base=extra.opacity??1;mats.push(m);return m};
+    const KM={mat:M('mat',{roughness:.72,metalness:0}),gloss:M('gloss',{roughness:.28,metalness:.05}),metal:M('metal',{roughness:.3,metalness:.85}),glow:M('glow',{toneMapped:false}),glass:M('glass',{roughness:.05,metalness:.3,transparent:true,opacity:.22,depthWrite:false}),shell:M('shell',{roughness:.7}),shellG:M('shellG',{roughness:.25,metalness:.05}),ceil:M('glow',{toneMapped:false})};
+    const B={};const add=(k,x,y,z,sx,sy,sz,c)=>{(B[k]=B[k]||[]).push([x,y,z,sx,sy,sz,c])};
+    const cs=CORR.filter(c=>c.f===F.n),ss=SHOPS.filter(s=>s.floor===F.n);let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;const grow=(x,z,w,h)=>{x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x+w);z1=Math.max(z1,z+h)};
+    cs.forEach(c=>grow(Math.min(c.a[0],c.b[0])-30,Math.min(c.a[1],c.b[1])-30,Math.abs(c.b[0]-c.a[0])+60,Math.abs(c.b[1]-c.a[1])+60));ss.forEach(s=>grow(s.g.x,s.g.y,s.g.w,s.g.h));
+    /* slab with escalator openings */
+    const slabM=M('slab',{color:col('#e7e3dd'),roughness:.6});floors[F.n].slabM=slabM;
+    const sh=new T.Shape(),X0=x0-24,X1=x1+24,Z0=z0-24,Z1=z1+24;sh.moveTo(X0,-Z0);sh.lineTo(X1,-Z0);sh.lineTo(X1,-Z1);sh.lineTo(X0,-Z1);sh.lineTo(X0,-Z0);
+    if(F.n>1)ESCS.forEach(([ex,ez])=>{const h=new T.Path();h.moveTo(ex-60,-(ez-14));h.lineTo(ex+60,-(ez-14));h.lineTo(ex+60,-(ez+14));h.lineTo(ex-60,-(ez+14));h.lineTo(ex-60,-(ez-14));sh.holes.push(h)});
+    const sg=new T.ExtrudeGeometry(sh,{depth:8,bevelEnabled:false});sg.rotateX(-Math.PI/2);const slab=new T.Mesh(sg,slabM);slab.position.y=-8;grp.add(slab);
+    /* polished corridor floors */
+    cs.forEach(c=>{const H=horiz(c);
+      let segs=H?[[Math.min(c.a[0],c.b[0])-30,Math.max(c.a[0],c.b[0])+30]]:[[Math.min(c.a[1],c.b[1])-30,Math.max(c.a[1],c.b[1])+30]];
+      if(H&&F.n>1)ESCS.filter(e=>e[1]===c.a[1]).forEach(([ex])=>{segs=segs.flatMap(([u,v])=>ex+60<=u||ex-60>=v?[[u,v]]:[[u,ex-60],[ex+60,v]].filter(([p,q])=>q-p>1))});
+      segs.forEach(([u,v])=>{const w=H?v-u:60,d=H?60:v-u,m=new T.Mesh(new T.PlaneGeometry(w,d),tileMat(w,d));m.userData.base=1;mats.push(m.material);m.rotation.x=-Math.PI/2;m.position.set(H?(u+v)/2:c.a[0],.25,H?c.a[1]:(u+v)/2);grp.add(m)});
+      /* ceiling light strips on the underside of the level above */
+      if(F.n<4){const len=H?Math.abs(c.b[0]-c.a[0]):Math.abs(c.b[1]-c.a[1]);for(let t=40;t<len-20;t+=110){const p=H?[Math.min(c.a[0],c.b[0])+t,c.a[1]]:[c.a[0],Math.min(c.a[1],c.b[1])+t];if(F.n<4&&ESCS.some(([ex,ez])=>Math.abs(p[0]-ex)<75&&Math.abs(p[1]-ez)<30))continue;add('ceil',p[0],FH-9.5,p[1],H?70:5,1,H?5:70,'#fff7e8')}}
+      const lab=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(textCanvas(c.label,'',512,64,{color:'#8a8f9a',fs:38})),transparent:true,depthWrite:false}));
+      const len=H?Math.abs(c.b[0]-c.a[0]):Math.abs(c.b[1]-c.a[1]),lw=Math.min(200,len*.3);lab.scale.set(lw,lw/8,1);lab.rotation.x=-Math.PI/2;if(!H)lab.rotation.z=Math.PI/2;
+      lab.position.set(H?c.a[0]+(c.b[0]-c.a[0])*.16:c.a[0],.6,H?c.a[1]+16:(c.a[1]+c.b[1])/2);grp.add(lab);labels.push(lab)});
+    /* storefronts */
+    ss.forEach(s=>{const g=s.g,L=LOOK[s.cat],R=rng(s.id),Hz=horiz(cor(s.corr)),Wf=Hz?g.w:g.h,D=Hz?g.h:g.w,pal=L.pal,pc=()=>pal[Math.floor(R()*pal.length)];
+      const toW=(u,v)=>({N:[g.x+u,g.y+g.h-v],S:[g.x+g.w-u,g.y+v],W:[g.x+g.w-v,g.y+u],E:[g.x+v,g.y+g.h-u]})[s.side];
+      const box=(k,u,v,y,su,sv,sy,c)=>{const[x,z]=toW(u,v);add(k,x,y,z,Hz?su:sv,sy,Hz?sv:su,c)};
+      const fk=s.cat==='Luxury'||s.cat==='Jewellery & watches'||s.cat==='Tech'?'gloss':'mat';
+      box(fk==='gloss'?'shellG':'shell',Wf/2,D/2,.6,Wf,D,1.2,L.fl);
+      box('shell',Wf/2,D-1,SHH/2,Wf,2,SHH,L.wa);box('shell',1,D/2,SHH/2,2,D,SHH,L.wa);box('shell',Wf-1,D/2,SHH/2,2,D,SHH,L.wa);
+      box('mat',.8,1.5,SHH/2,1.6,3,SHH,'#2a2c31');box('mat',Wf-.8,1.5,SHH/2,1.6,3,SHH,'#2a2c31');
+      box('shell',Wf/2,6,SHH-3.5,Wf,12,7,L.fa);box('glow',Wf/2,11.5,SHH-7.4,Wf-4,1,.5,'#fff1d6');
+      const dw=Math.min(22,Wf*.38),gl=(Wf-4-dw)/2;
+      box('glass',2+gl/2,.6,(SHH-7)/2,gl,.8,SHH-7,'#bcd3e6');box('glass',Wf-2-gl/2,.6,(SHH-7)/2,gl,.8,SHH-7,'#bcd3e6');
+      box('metal',2+gl/2,.6,.8,gl,1.2,1.6,'#9aa1ab');box('metal',Wf-2-gl/2,.6,.8,gl,1.2,1.6,'#9aa1ab');box('metal',2+gl,.6,(SHH-7)/2,1,1.2,SHH-7,'#9aa1ab');box('metal',Wf-2-gl,.6,(SHH-7)/2,1,1.2,SHH-7,'#9aa1ab');
+      const u0=5,u1=Wf-5,v0=12,v1=D-5,uw=u1-u0,vd=v1-v0;
+      if(L.kind==='rack'){const n=uw>60?3:2;for(let i=0;i<n;i++){const u=u0+uw*(i+.5)/n,len=vd*.7,vc=v0+vd*.45;box('metal',u,vc,16,1,len,1,'#b8bcc4');box('metal',u,vc-len/2,8,1,1,16,'#b8bcc4');box('metal',u,vc+len/2,8,1,1,16,'#b8bcc4');
+          for(let t=-len/2+2;t<len/2-1;t+=3.2)box('mat',u,vc+t,10.5,7,1.3,10,pc())}
+        for(let y=7;y<=21;y+=7){box('gloss',Wf/2,D-5,y,uw,6,1,'#d8cbb8');for(let t=u0+3;t<u1-3;t+=5)box('mat',t,D-5,y+1.6,4,4.5,2.2,pc())}
+        box('gloss',Wf/2,v0+5,4,Math.min(20,uw*.4),8,8,'#efe7dc');box('mat',Wf/2,v0+5,9,6,4,2,pc())}
+      else if(L.kind==='lux'){for(let i=0;i<4;i++){const u=u0+uw*((i%2)+.5)/2,v=v0+vd*(Math.floor(i/2)+.5)/2.3;box('gloss',u,v,4,9,9,8,'#e9dfcf');box('mat',u,v,10.2,5,3,4.5,pc());box('metal',u,v,12.8,3.5,.5,1.2,'#c9a96e')}
+        box('glow',Wf/2,D-2.4,14,uw*.8,.5,10,'#ffe0b0');for(let t=u0+4;t<u1-4;t+=9){box('gloss',t,D-5,9,7,5,1,'#c9a96e');box('mat',t,D-5,11,4,3,3,pc())}}
+      else if(L.kind==='case'){const n=vd>70?3:2;for(let i=0;i<n;i++){const v=v0+vd*(i+.5)/n;box('gloss',Wf/2,v,4.5,uw*.7,7,9,'#20232a');box('glass',Wf/2,v,11,uw*.7,7,4,'#ffffff');box('glow',Wf/2,v,9.2,uw*.66,6,.4,'#fff4dc');for(let t=-uw*.3;t<uw*.3;t+=5)box('metal',Wf/2+t,v,9.8,2,2,1.2,pc())}
+        box('glow',Wf/2,D-2.4,15,uw*.7,.5,12,'#fff5e6')}
+      else if(L.kind==='shoe'){[2.6,Wf-2.6].forEach(u=>{for(let y=6;y<=24;y+=6)for(let t=v0;t<v1-2;t+=6){box('gloss',u,t+3,y-1.2,3,5.5,.6,'#e8e8e8');box('mat',u,t+3,y,2.6,4.6,2.2,pc())}});
+        for(let y=6;y<=24;y+=6)for(let t=u0+2;t<u1-2;t+=6)box('mat',t+2,D-3,y,4.6,2.6,2.2,pc());
+        box('mat',Wf/2,v0+vd*.45,3,Math.min(18,uw*.5),12,6,'#d9d9d9');box('mat',Wf/2,v0+vd*.8,4.5,Math.min(24,uw*.6),10,9,'#1f2228');for(let t=-6;t<=6;t+=6)box('mat',Wf/2+t,v0+vd*.8,10,4.4,2.6,2.2,pc())}
+      else if(L.kind==='toy'){[3.5,Wf-3.5].forEach(u=>{for(let y=5;y<=21;y+=8){box('mat',u,v0+vd/2,y-2,5,vd,1,'#f6f1e7');for(let t=v0+2;t<v1-2;t+=4.5)box('mat',u,t,y+.6,3.2,3.2,3.2,pc())}});
+        box('mat',Wf/2,v0+vd*.5,3.5,uw*.4,uw*.4,7,'#6bcb77');for(let i=0;i<5;i++)box('mat',Wf/2+(R()-.5)*uw*.3,v0+vd*.5+(R()-.5)*uw*.3,8.6,3.5,3.5,3.5,pc())}
+      else if(L.kind==='food'){box('gloss',Wf/2,D-14,5,uw,8,10,'#3a2d24');box('gloss',Wf/2,D-14,10.4,uw,9,.8,'#e9e2d6');box('glow',Wf/2,D-2.3,20,uw*.85,.5,7,'#fff0c8');
+        for(let t=u0+5;t<u1-5;t+=7)box('mat',t,D-14,12,3,3,2.6,pc());
+        const tv=D-30;for(let a=0;a<2;a++)for(let b=0;b<2;b++){const u=u0+uw*(a+.5)/2,v=v0+tv*(b+.5)/2;box('mat',u,v,6.5,10,10,1,'#f3efe8');box('metal',u,v,3.2,1.4,1.4,6,'#555');[[-8,0],[8,0],[0,-8],[0,8]].forEach(([du,dv])=>box('mat',u+du,v+dv,3.4,4,4,1,pc()))}}
+      else if(L.kind==='tech'){const n=uw>60?2:1;for(let i=0;i<n;i++){const u=u0+uw*(i+.5)/n;box('gloss',u,v0+vd*.45,4,8,vd*.6,8,'#efefef');for(let t=-vd*.27;t<vd*.27;t+=7){box('mat',u,v0+vd*.45+t,8.3,3,4.5,.6,'#1c1d21');box('glow',u,v0+vd*.45+t,8.7,2.6,4,.15,'#9fc1ff')}}
+        box('glow',Wf/2,D-2.4,16,uw*.8,.5,12,'#cfe0ff');box('mat',Wf/2,D-4,10,uw*.8,4,1,'#1c1d21')}
+      else if(L.kind==='home'){for(let i=0;i<3;i++){const u=u0+uw*(i%2+.5)/2,v=v0+vd*(i+.5)/3;box('mat',u,v,4,12,12,8,pc()==='#f4f1ea'?'#9c6644':'#b08968');for(let k=0;k<3;k++)box('mat',u+(R()-.5)*7,v+(R()-.5)*7,8+R()*1.5,2+R()*3,2+R()*3,1.5+R()*5,pc())}
+        for(let y=8;y<=22;y+=7){box('gloss',Wf/2,D-5,y,uw,6,1,'#e8dccb');for(let t=u0+3;t<u1-3;t+=4.5)box('mat',t,D-5,y+1.5+R(),2.5+R()*1.5,3,2+R()*2,pc())}}
+      else if(L.kind==='beauty'){[2.6,Wf-2.6].forEach(u=>{for(let y=7;y<=23;y+=5){box('gloss',u,v0+vd/2,y-1.2,3.5,vd,.5,'#ffffff');for(let t=v0+1.5;t<v1-1.5;t+=2.4)box('gloss',u,t,y+.3,1.4,1.4,2.2+R()*1.2,pc())}});
+        box('gloss',Wf/2,v0+vd*.5,4.5,uw*.45,vd*.35,9,'#ffffff');for(let t=-uw*.18;t<uw*.18;t+=3)box('gloss',Wf/2+t,v0+vd*.5,10.2,1.4,1.4,2.4,pc());box('glow',Wf/2,D-2.4,15,uw*.4,.4,14,'#ffffff')}
+      else{box('gloss',Wf/2,D-12,5,uw*.9,7,10,'#2b4c7e');box('mat',Wf/2,D-12,10.3,uw*.9,8,.6,'#eef1f5');for(let t=u0+4;t<u1-4;t+=14){box('mat',t,v0+2,8,6,4,16,'#c9d3df');box('glow',t,v0-.2,11,4.4,.3,3.4,'#7fb2ff')}
+        for(let t=u0+5;t<u1-5;t+=8)box('mat',t,v0+vd*.45,3,5,5,6,'#2b4c7e')}
+      /* fascia sign and the name label seen from above */
+      const cv=textCanvas(s.name,'',768,128,{bg:L.fa,color:L.tx,serif:L.serif,r:0,weight:L.serif?600:700,fs:76}),tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=8;
+      const sw=Math.min(Wf*.86,34),sign=new T.Mesh(new T.PlaneGeometry(sw,sw/6),new T.MeshBasicMaterial({map:tex,toneMapped:false}));const[sx,sz]=toW(Wf/2,-.05);
+      sign.position.set(sx,SHH-3.5,sz);sign.rotation.y={N:0,S:Math.PI,W:Math.PI/2,E:-Math.PI/2}[s.side];grp.add(sign);labels.push(sign);
+      const tw=Math.min(Wf-2,66),top=new T.Mesh(new T.PlaneGeometry(tw,tw/6),new T.MeshBasicMaterial({map:tex,toneMapped:false}));const[tx,tz]=toW(Wf/2,6);top.rotation.x=-Math.PI/2;if(!Hz)top.rotation.z=s.side==='W'?Math.PI/2:-Math.PI/2;top.position.set(tx,SHH+.15,tz);grp.add(top);labels.push(top);
+      const hit=new T.Mesh(new T.BoxGeometry(g.w,SHH,g.h),new T.MeshBasicMaterial({visible:false}));hit.position.set(g.x+g.w/2,SHH/2,g.y+g.h/2);hit.userData.id=s.id;grp.add(hit);pick.push(hit);shopMesh[s.id]={hit,f:F.n,grp}});
+    /* glass balustrades round escalator openings */
+    if(F.n>1)ESCS.forEach(([ex,ez])=>[-15,15].forEach(dz=>{add('glass',ex,6,ez+dz,120,12,.8,'#cfe3f2');add('metal',ex,12.6,ez+dz,121,1.2,1.6,'#c4c9d0')}));
+    /* planters at the dead ends */
+    cs.forEach(c=>{const end=c.b,isEnt=Object.values(STARTS).some(st=>st.floor===F.n&&st.p[0]===end[0]&&st.p[1]===end[1]);if(isEnt||CORR.some(d=>d!==c&&d.f===F.n&&onC(d,end)))return;
+      const dir=unit(c.a,c.b);[-14,14].forEach(o=>{const px=end[0]-dir[0]*18+(dir[1]?o:0),pz=end[1]-dir[1]*18+(dir[0]?o:0);add('mat',px,4,pz,10,8,10,'#d9d2c7');add('mat',px,10,pz,2,8,2,'#6b4f3a');add('mat',px,17,pz,11,10,11,'#5f8f4e');add('mat',px,22,pz,7,6,7,'#78a95f')})});
+    /* build instanced batches */
+    const dummy=new T.Object3D();floors[F.n].detail=[];floors[F.n].ceil=[];Object.entries(B).forEach(([k,list])=>{const im=new T.InstancedMesh(unitBox,KM[k],list.length);if(k==='ceil'){im.visible=false;floors[F.n].ceil.push(im)}else if(!k.startsWith('shell'))floors[F.n].detail.push(im);list.forEach((b,i)=>{dummy.position.set(b[0],b[1],b[2]);dummy.scale.set(Math.max(.01,b[3]),Math.max(.01,b[4]),Math.max(.01,b[5]));dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,col(b[6]))});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;grp.add(im)});
+    const fc=textCanvas(F.name,'',512,96,{bg:'#15171c',color:'#ffffff',fs:52}),sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(fc),depthTest:false}));sp.scale.set(260,48,1);sp.position.set(x0-110,30,Y);grp.add(sp);floors[F.n].tag=sp;
+    /* entrances: glass portal plus a sign */
+    Object.values(STARTS).filter(s=>s.floor===F.n).forEach(s=>{const vert=!!s.off[1],px=s.p[0]+s.off[0]*.8,pz=s.p[1]+s.off[1]*.8,pm=new T.MeshStandardMaterial({color:col('#2a2c31'),roughness:.4,metalness:.6}),gm=new T.MeshStandardMaterial({color:col('#bcd3e6'),roughness:.05,metalness:.3,transparent:true,opacity:.3,depthWrite:false});
+      const P=(w,h,d,x,y,z,m)=>{const b=new T.Mesh(unitBox,m);b.scale.set(vert?w:d,h,vert?d:w);b.position.set(x,y,z);grp.add(b)};
+      [-31,31].forEach(o=>P(3,SHH+2,3,vert?px+o:px,(SHH+2)/2,vert?pz:pz+o,pm));P(64,4,3,px,SHH+1,pz,pm);P(58,SHH-1,.8,px,(SHH-1)/2,pz,gm);
+      const cv=textCanvas(s.short,'',600,110,{bg:'#ff5a36',color:'#ffffff',fs:46}),sp2=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),depthTest:false}));sp2.scale.set(200,37,1);sp2.position.set(s.p[0],SHH+34,s.p[1]);grp.add(sp2);labels.push(sp2);ENTS.push(sp2)});
+    /* escalator direction signs */
+    ESCS.forEach(([ex,ez])=>[[F.n<4,-1,`↑ Up to ${F.n<4?fname(F.n+1):''}`],[F.n>1,1,`↓ Down to ${F.n>1?fname(F.n-1):''}`]].forEach(([ok,d,t])=>{if(!ok)return;
+      const sp3=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(textCanvas(t,'',800,110,{bg:'#15171c',color:'#ffffff',fs:44}))}));sp3.scale.set(100,13.75,1);sp3.position.set(ex+d*125,31,ez);grp.add(sp3);labels.push(sp3)}))});
+  /* escalators */
+  const escM={side:new T.MeshStandardMaterial({color:col('#c4c9d0'),roughness:.3,metalness:.8}),step:new T.MeshStandardMaterial({color:col('#3a3d44'),roughness:.5,metalness:.6}),glass:new T.MeshStandardMaterial({color:col('#cfe3f2'),roughness:.05,metalness:.3,transparent:true,opacity:.3,depthWrite:false}),rail:new T.MeshStandardMaterial({color:col('#1d1f24'),roughness:.4})};
+  FLOORS.slice(1).forEach(F=>ESCS.forEach(([x,z])=>{const len=Math.hypot(100,FH),g=new T.Group();g.position.set(x,fy(F.n)-FH/2,z);g.rotation.z=Math.atan2(FH,100);g.userData.esc=F.n;
+    const P=(m,sx,sy,sz,px,py,pz)=>{const b=new T.Mesh(unitBox,m);b.scale.set(sx,sy,sz);b.position.set(px,py,pz);g.add(b)};
+    P(escM.step,len,4,24,0,0,0);P(escM.side,len,10,2,0,-6,13);P(escM.side,len,10,2,0,-6,-13);P(escM.glass,len,12,.8,0,8,12.4);P(escM.glass,len,12,.8,0,8,-12.4);P(escM.rail,len+4,1.6,2.2,0,14.6,12.4);P(escM.rail,len+4,1.6,2.2,0,14.6,-12.4);scene.add(g)}));
+  const routeGrp=new T.Group();scene.add(routeGrp);
+  const walker=new T.Mesh(new T.SphereGeometry(9,20,14),new T.MeshStandardMaterial({color:0xffffff,emissive:0xff5a36,emissiveIntensity:.8}));walker.visible=false;walker.material.depthTest=false;walker.renderOrder=11;scene.add(walker);
+  const pin=new T.Group(),pinM=new T.MeshStandardMaterial({color:col('#ff5a36'),roughness:.35,emissive:0x5a1405}),pc=new T.Mesh(new T.ConeGeometry(16,46,24),pinM);pc.rotation.x=Math.PI;pc.position.y=23;const ps=new T.Mesh(new T.SphereGeometry(20,24,16),pinM);ps.position.y=56;pin.add(pc,ps);pin.visible=false;scene.add(pin);
+  const startM=new T.Mesh(new T.CylinderGeometry(14,14,8,28),new T.MeshStandardMaterial({color:col('#15171c')}));startM.visible=false;scene.add(startM);
+  const stopTags=new T.Group();scene.add(stopTags);
+  let curve=null,curveLen=1,tw=0,fly=null,routePts=null;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let topF=4;function setFloor(n){FLOORS.forEach(F=>{const o=floors[F.n],act=n===0?F.n<=topF:F.n===n,above=n?F.n>n:F.n>topF;o.grp.visible=!above;ghost(o,act);o.labels.forEach(l=>l.visible=act);if(act&&n===0){o.slabM.opacity=.6;o.slabM.transparent=true;o.slabM.needsUpdate=true}o.tag.visible=!above});
+    scene.children.forEach(c=>{if(c.userData.esc)c.visible=c.userData.esc<=(n||topF)})}
+  /* highlight boxes for the selected shop and search matches */
+  const HL={};function hl(id){if(HL[id])return HL[id];const s=shop(id),o=shopMesh[id],g=s.g,m=new T.Mesh(new T.BoxGeometry(g.w+3,SHH+3,g.h+3),new T.MeshBasicMaterial({color:0xff5a36,transparent:true,opacity:.16,depthWrite:false})),e=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:0xff5a36}));m.add(e);m.position.set(g.x+g.w/2,SHH/2+.5,g.y+g.h/2);o.grp.add(m);return HL[id]={m,e}}
+  let selId=null,flashSet=new Set();
+  function paint(id){const h=HL[id];if(!h)return;const on=id===selId||flashSet.has(id);h.m.visible=on;if(!on)return;const c=flashSet.has(id)?0xffb703:0xff5a36;h.m.material.color.setHex(c);h.e.material.color.setHex(c)}
+  function select(id){const old=selId;selId=id;if(id)hl(id);[old,id].forEach(paint)}
+  function flash(ids){const old=[...flashSet];flashSet=new Set(ids);ids.forEach(hl);[...old,...ids].forEach(paint)}
+  function numTex(n,c){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');g.fillStyle=c;g.beginPath();g.arc(64,64,58,0,7);g.fill();g.lineWidth=8;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='800 64px Inter, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(String(n),64,68);return new T.CanvasTexture(cv)}
+  function setRoute(r){topF=r&&r.floors&&r.floors.length?Math.max(...r.floors):4;routeGrp.clear();stopTags.clear();walker.visible=pin.visible=startM.visible=false;curve=null;routePts=null;if(!r||!r.nodes||!r.nodes.length)return;
+    const pts=[];r.nodes.forEach((n,i)=>{const prev=r.nodes[i-1];if(prev&&prev.f!==n.f){const up=n.f>prev.f;pts.push(new T.Vector3(n.p[0]+(up?-50:50),fy(prev.f)+5,n.p[1]));pts.push(new T.Vector3(n.p[0]+(up?50:-50),fy(n.f)+5,n.p[1]))}else pts.push(new T.Vector3(n.p[0],fy(n.f)+5,n.p[1]))});
+    const path=new T.CurvePath();for(let i=1;i<pts.length;i++)if(pts[i].distanceTo(pts[i-1])>.1)path.add(new T.LineCurve3(pts[i-1],pts[i]));if(!path.curves.length)return;
+    const segs=Math.min(3000,Math.max(64,pts.length*24));
+    const tube=new T.Mesh(new T.TubeGeometry(path,segs,4.5,8,false),new T.MeshBasicMaterial({color:0xff5a36,depthTest:false,transparent:true,toneMapped:false}));tube.renderOrder=10;routeGrp.add(tube);
+    const halo=new T.Mesh(new T.TubeGeometry(path,segs,9,8,false),new T.MeshBasicMaterial({color:0xff5a36,transparent:true,opacity:.2,depthWrite:false,depthTest:false}));halo.renderOrder=9;routeGrp.add(halo);
+    curve=path;routePts=pts;curveLen=path.getLength();walker.visible=true;
+    const stops=r.stops||[];stops.forEach((id,i)=>{const s=shop(id),sp=new T.Sprite(new T.SpriteMaterial({map:numTex(i+1,i===stops.length-1&&!r.loop?'#ff5a36':'#15171c'),depthTest:false}));sp.renderOrder=12;sp.scale.set(56,56,1);sp.position.set(s.g.x+s.g.w/2,fy(s.floor)+SHH+26,s.g.y+s.g.h/2);stopTags.add(sp)});
+    const lastId=stops[stops.length-1];if(lastId&&stops.length===1){const s=shop(lastId);pin.position.set(s.g.x+s.g.w/2,fy(s.floor)+SHH+6,s.g.y+s.g.h/2);pin.visible=true;stopTags.clear()}
+    startM.position.copy(pts[0]);startM.visible=true;if(typeof W!=='undefined'&&W.on)routeDepth(true);if(still&&curve)walker.position.copy(curve.getPointAt(1))}
+  function goTo(target,dist,polar,az){const t=target.clone(),off=new T.Vector3().setFromSphericalCoords(dist,polar,az);fly={t,p:t.clone().add(off)}}
+  function viewFloor(n,top){const f=n||2;goTo(new T.Vector3(1000,fy(f),620),n?2000:2500,top?0.0001:0.9,top?0:-0.35)}
+  function fitRoute(){if(!curve){viewFloor(S.floor);return}const b=new T.Box3();for(let i=0;i<=60;i++)b.expandByPoint(curve.getPointAt(i/60));const c=b.getCenter(new T.Vector3()),sz=b.getSize(new T.Vector3());goTo(c,Math.max(500,Math.max(sz.x,sz.z,sz.y*2)*1.2+250),0.88,-0.35)}
+  function focusShop(id){const s=shop(id),Hz=horiz(cor(s.corr)),az={N:0,S:Math.PI,W:Math.PI/2,E:-Math.PI/2}[s.side];goTo(new T.Vector3(s.g.x+s.g.w/2,fy(s.floor)+8,s.g.y+s.g.h/2),300,0.95,az)}
+  ctl.addEventListener('start',()=>fly=null);
+  const ray=new T.Raycaster(),mv=new T.Vector2();let down=null;
+  renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+  renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const r=renderer.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);
+    const fl=W.on?W.f:S.floor,hit=ray.intersectObjects(pick.filter(m=>fl===0?shopMesh[m.userData.id].f<=topF:shopMesh[m.userData.id].f===fl),false)[0];if(hit)onPick(hit.object.userData.id)});
+  /* first-person walk mode */
+  const W={on:false,x:0,z:0,f:2,y:0,yaw:0,pitch:0,keys:{},auto:null,ride:null,n:0},EYE=9;
+  const RECTS={};FLOORS.forEach(F=>RECTS[F.n]=CORR.filter(c=>c.f===F.n).map(c=>horiz(c)?[Math.min(c.a[0],c.b[0])-24,Math.max(c.a[0],c.b[0])+24,c.a[1]-24,c.a[1]+24]:[c.a[0]-24,c.a[0]+24,Math.min(c.a[1],c.b[1])-24,Math.max(c.a[1],c.b[1])+24]));
+  const escAt=(x,z)=>ESCS.find(([ex,ez])=>Math.abs(x-ex)<64&&Math.abs(z-ez)<19);
+  const inside=(f,x,z)=>RECTS[f].some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d)&&!escAt(x,z);
+  const corrAt=(f,x,z)=>CORR.find(c=>c.f===f&&(horiz(c)?Math.abs(z-c.a[1])<=30&&x>=Math.min(c.a[0],c.b[0])-30&&x<=Math.max(c.a[0],c.b[0])+30:Math.abs(x-c.a[0])<=30&&z>=Math.min(c.a[1],c.b[1])-30&&z<=Math.max(c.a[1],c.b[1])+30));
+  function routeDepth(on){stopTags.children.forEach(s=>s.scale.setScalar(on?9:56));routeGrp.traverse(o=>{if(o.material)o.material.depthTest=on});walker.material.depthTest=on;ENTS.forEach(e=>e.material.depthTest=on);pin.scale.setScalar(on?.35:1);routeGrp.position.y=on?-3.6:0;if(routeGrp.children[1])routeGrp.children[1].visible=!on;walker.visible=!on&&!!curve}
+  function walk(on){W.on=on;W.auto=W.ride=null;W.keys={};ctl.enabled=!on;fly=null;
+    if(on){let p,f;if(STARTS[S.from]){p=STARTS[S.from].p;f=STARTS[S.from].floor}else{const s=shop(S.from);p=s.g.at;f=s.floor}
+      W.x=p[0];W.z=Math.max(p[1],6);W.f=f;W.y=fy(f);W.yaw=STARTS[S.from]?STARTS[S.from].yaw:(p[0]<1000?0:Math.PI);W.pitch=0;cam.fov=70;cam.near=1;scene.fog=new T.Fog(SKY,300,1700);
+      FLOORS.forEach(F=>{const o=floors[F.n];o.grp.visible=true;ghost(o,true);o.tag.visible=false;o.ceil.forEach(m=>m.visible=true)});lastF=0;scene.children.forEach(c=>{if(c.userData.esc)c.visible=true});routeDepth(true)}
+    else{cam.fov=42;cam.near=5;scene.fog=null;FLOORS.forEach(F=>floors[F.n].ceil.forEach(m=>m.visible=false));routeDepth(false);setFloor(S.floor);FLOORS.forEach(F=>floors[F.n].tag.visible=true);setFloor(S.floor);viewFloor(S.floor)}
+    cam.updateProjectionMatrix();hudSync(true)}
+  function rideTo(nf){if(nf<1||nf>4||W.ride)return;const e=ESCS.reduce((b,e)=>Math.hypot(e[0]-W.x,e[1]-W.z)<Math.hypot(b[0]-W.x,b[1]-W.z)?e:b),x=e[0],up=nf>W.f;W.auto=null;
+    W.ride={p0:[W.x,W.y,W.z],p1:[x+(up?-50:50),W.y,e[1]],p2:[x+(up?50:-50),fy(nf),e[1]],t:0,nf,ex:x,up,yaw:up?0:Math.PI,pitch:up?.18:-.18}}
+  function landAt(Q){const d=Q.up?1:-1;for(const c of [Q.p2[0]+d*22,Q.p2[0]+d*40,Q.ex-d*72,Q.ex-d*90])if(inside(Q.nf,c,Q.p2[2]))return c;return Q.p2[0]+d*22}
+  function walkRoute(){if(!routePts||routePts.length<3)return;const P2=routePts.slice(0,-1),path=new T.CurvePath();for(let i=1;i<P2.length;i++)if(P2[i].distanceTo(P2[i-1])>.1)path.add(new T.LineCurve3(P2[i-1],P2[i]));W.auto={path,len:path.getLength(),t:0,face:routePts[routePts.length-1]};W.ride=null}
+  let hudKey='';
+  function hudSync(force){const near=ESCS.find(e=>Math.hypot(e[0]-W.x,e[1]-W.z)<95)&&!W.auto&&!W.ride,k=W.on+'|'+W.f+'|'+!!near+'|'+!!routePts;if(!force&&k===hudKey)return;hudKey=k;
+    $('hud').hidden=!W.on;$('vWalk').textContent=W.on?'Map':'Walk';$('hintT').textContent=W.on?'W A S D or the arrows to walk · hold Shift to go faster · drag to look around · walk onto an escalator to go up (walk onto it heading west to go down), or press U / J near one · tap a shop for details':'Drag to rotate · right-drag or two fingers to move · scroll or pinch to zoom · tap a shop · Walk for first person';
+    $('wRoute').hidden=!routePts;
+    $('escs').innerHTML=near?[W.f<4?`<button class="wbtn hot" data-esc="${W.f+1}">Escalator up to ${fname(W.f+1)}</button>`:'',W.f>1?`<button class="wbtn hot" data-esc="${W.f-1}">Escalator down to ${fname(W.f-1)}</button>`:''].join(''):''}
+  $('escs').onclick=e=>{const b=e.target.closest('button');if(b)rideTo(+b.dataset.esc)};
+  const kmap={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'sl',KeyD:'sr',ArrowLeft:'l',ArrowRight:'r',KeyQ:'l',KeyE:'r'};
+  addEventListener('keydown',e=>{if(!W.on||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const k=kmap[e.code];if(k){W.keys[k]=true;W.auto=null;e.preventDefault()}if(e.key==='Shift')W.keys.run=true;const nr=ESCS.some(q=>Math.hypot(q[0]-W.x,q[1]-W.z)<95);if(nr&&(e.code==='KeyU'||e.code==='PageUp')){rideTo(W.f+1);e.preventDefault()}if(nr&&(e.code==='KeyJ'||e.code==='PageDown')){rideTo(W.f-1);e.preventDefault()}});
+  addEventListener('keyup',e=>{const k=kmap[e.code];if(k)W.keys[k]=false;if(e.key==='Shift')W.keys.run=false});
+  $('hud').querySelectorAll('.pad button').forEach(b=>{const k=b.dataset.k,on=e=>{e.preventDefault();W.keys[k]=true;W.auto=null},off=()=>W.keys[k]=false;b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,off))});
+  let lookPrev=null;renderer.domElement.addEventListener('pointerdown',e=>{if(W.on)lookPrev=[e.clientX,e.clientY]});
+  addEventListener('pointerup',()=>lookPrev=null);
+  renderer.domElement.addEventListener('pointermove',e=>{if(!W.on||!lookPrev)return;W.yaw+=(e.clientX-lookPrev[0])*.005;W.pitch=Math.max(-.7,Math.min(.6,W.pitch-(e.clientY-lookPrev[1])*.004));lookPrev=[e.clientX,e.clientY]});
+  const fwdRay=new T.Raycaster();
+  let lastF=0;function walkLabels(){FLOORS.forEach(F=>floors[F.n].labels.forEach(l=>l.visible=F.n===W.f));lastF=W.f}
+  function walkFrame(dt){if(W.f!==lastF)walkLabels();
+    if(W.auto){const A=W.auto;A.t=Math.min(1,A.t+dt*150/A.len);const p=A.path.getPointAt(A.t),tg=A.path.getTangentAt(Math.min(.999,A.t));W.x=p.x;W.z=p.z;W.y=p.y-5;
+      if(Math.hypot(tg.x,tg.z)>.2){const ty=Math.atan2(tg.z,tg.x);let d=ty-W.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));W.yaw+=d*Math.min(1,dt*7)}W.pitch+=(Math.max(-.3,Math.min(.3,tg.y*1.2))-W.pitch)*Math.min(1,dt*3);
+      W.f=Math.max(1,Math.min(4,Math.round(W.y/FH)+1));if(A.t>=1){W.auto=null;W.y=fy(W.f);const dx=A.face.x-W.x,dz=A.face.z-W.z,l=Math.hypot(dx,dz)||1;W.x-=dx/l*22;W.z-=dz/l*22;W.pitch=.18;W.yaw=Math.atan2(dz,dx)}}
+    else if(W.ride){const Q=W.ride;Q.t=Math.min(1,Q.t+dt/1.6);const a=Q.t<.2?Q.p0:Q.p1,b=Q.t<.2?Q.p1:Q.p2,k=Q.t<.2?Q.t/.2:(Q.t-.2)/.8;W.x=a[0]+(b[0]-a[0])*k;W.y=a[1]+(b[1]-a[1])*k;W.z=a[2]+(b[2]-a[2])*k;
+      let dy=Q.yaw-W.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));W.yaw+=dy*Math.min(1,dt*8);W.pitch+=((Q.t<.2?0:Q.pitch)-W.pitch)*Math.min(1,dt*6);
+      if(Q.t>=1){W.f=Q.nf;W.y=fy(Q.nf);W.ride=null;W.pitch=0;W.x=landAt(Q);W.z=Q.p2[2]}}
+    else{const K=W.keys,sp=(K.run?240:120)*dt;W.yaw+=((K.r?1:0)-(K.l?1:0))*dt*2.4;const cx=Math.cos(W.yaw),sz=Math.sin(W.yaw);let mx=0,mz=0;
+      if(K.f){mx+=cx;mz+=sz}if(K.b){mx-=cx;mz-=sz}if(K.sr){mx-=sz;mz+=cx}if(K.sl){mx+=sz;mz-=cx}
+      if(mx||mz){const l=Math.hypot(mx,mz),nx=W.x+mx/l*sp,nz=W.z+mz/l*sp,e=escAt(nx,nz);
+      if(e&&!escAt(W.x,W.z)){const go=mx<-.3*Math.abs(mz)&&W.f>1?-1:W.f<4?1:-1;rideTo(W.f+go);return walkFrame(0)}
+      if(inside(W.f,nx,nz)){W.x=nx;W.z=nz}else if(inside(W.f,nx,W.z))W.x=nx;else if(inside(W.f,W.x,nz))W.z=nz}}
+    const cp=Math.cos(W.pitch);cam.position.set(W.x,W.y+EYE,W.z);cam.lookAt(W.x+Math.cos(W.yaw)*cp*10,W.y+EYE+Math.sin(W.pitch)*10,W.z+Math.sin(W.yaw)*cp*10);
+    if(++W.n%12===0){fwdRay.set(cam.position,cam.getWorldDirection(new T.Vector3()));fwdRay.far=320;const h=fwdRay.intersectObjects(pick.filter(m=>shopMesh[m.userData.id].f===W.f),false)[0],c=corrAt(W.f,W.x,W.z),s=h&&shop(h.object.userData.id);
+      $('info').textContent=fname(W.f)+(c?' · '+c.label:'')+(s?` · ${s.name} (${s.code}) ahead`:'')+(W.ride?' · on the escalator':'');hudSync()}}
+  function size(){const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  const ro=new ResizeObserver(size);ro.observe(host);size();
+  cam.position.set(1000,2400,2500);ctl.target.set(1000,fy(3),620);
+  let lastT=performance.now();
+  function frame(t){const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
+    if(W.on)walkFrame(dt);else{if(fly){cam.position.lerp(fly.p,.08);ctl.target.lerp(fly.t,.08);if(cam.position.distanceTo(fly.p)<2)fly=null}
+    ctl.update()}
+    if(curve&&!still&&!W.on){tw=(tw+dt*260/curveLen)%1;walker.position.copy(curve.getPointAt(tw));walker.position.y+=4;pin.position.y+=Math.sin(t/300)*.25}
+    if(flashSet.size){const k=still?.6:.5+.5*Math.sin(t/170);flashSet.forEach(id=>{const h=HL[id];if(h){h.m.material.opacity=.1+.35*k;h.m.scale.y=1+.12*k}})}
+    renderer.render(scene,cam);requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);
+  return{flash,walk,walkRoute,walking:()=>W.on,allLevels:()=>{topF=4},setFloor,select,setRoute,viewFloor,fitRoute,focusShop,zoom:k=>{const d=cam.position.clone().sub(ctl.target).multiplyScalar(k);fly={t:ctl.target.clone(),p:ctl.target.clone().add(d)}},top:()=>viewFloor(S.floor,true),angled:()=>viewFloor(S.floor,false)}
+}
+
+const PHONE={'adidas':'010 824 4530','Archive':'011 685 1410','Burnt':'010 023 8961','Cape Union Mart':'011 884 9771','Columbia':'071 996 9088','Helly Hansen':'061 667 0016','MRP Sport':'087 750 8652','New Balance':'010 276 0042','Nike':'011 883 8883','Puma':'010 442 2210','Salomon':'010 900 0659','Sportscene':'011 784 2367','Ackermans':'011 883 7276','Alexander McQueen':'010 590 6780','Armani Exchange':'011 620 3433','Burberry':'011 326 7835','Calvin Klein Jeans':'010 006 0683','Identity':'011 784 9191','Rosella':'087 353 4218','Zara':'011 302 1500','H&M':'072 834 1903','Edgars':'010 593 8359','Boss':'011 884 1437','Antony Morato':'011 883 4012','Pandora':'010 541 0012','Nando’s':'011 884 5574','McDonald’s':'011 784 1235','Now Now':'011 217 2400','Ocean Basket':'010 226 9133','KFC':'087 153 4387','Wimpy':'071 814 3289','Debonairs Pizza':'011 884 6911','Doppio Zero':'011 784 0934','Fishaways':'011 884 5825','Mugg & Bean':'011 883 4913','Nespresso':'0800 637 773','Steers':'010 592 1949','Elegance Jewellers':'011 784 0012','Patek Philippe':'011 784 2595','Cartier':'011 666 2800','Breitling':'011 883 2286','Browns The Diamond Store':'011 326 9610','Bella Luna':'011 326 6024','Jack Friedman':'087 188 5666','American Swiss':'011 685 1434','Versace':'011 883 1444','Vodacom Shop':'011 883 3300','Vodacom 4U':'010 745 7771','MTN Direct':'083 869 1424','iStore':'087 350 2946','Xiaomi':'010 226 9782','Samsung':'010 001 9440','The Real Repair Co':'011 050 9510','Bang & Olufsen':'011 783 8550','Incredible Connection':'011 303 7600','Dis-Chem':'010 612 0481','Beauty on Tapp':'010 502 1960','Lumina Optique':'011 784 2513','The Optical Centre':'011 883 1312','Torga Optical':'011 467 5524','Visual Concepts':'011 783 1405','Eye.Max Optometrist':'011 884 0232','Exclusive Books':'011 883 1010','@Home':'011 305 7240','H&M Home':'072 834 1903','YDE':'011 784 0375','Baby City':'010 541 2292','Koco Bino':'011 783 6223','Cotton On Kids':'011 883 1207','Keedo':'010 003 2720','Yokico':'011 568 6552','Naartjie':'081 171 1256','Earthchild':'011 784 6894','Jet':'087 822 3462','LEGO':'011 662 1777','Travelex':'011 883 9009','Master Currency':'011 883 0881','Absa':'011 505 4500','FNB':'011 883 5104','Nedbank':'011 302 4800','Standard Bank':'0860 101 341','Capitec':'011 326 7462','African Bank':'011 326 7371','Bidvest Bank':'011 884 4035','Gucci':'011 326 7928','Louis Vuitton':'011 784 9854','Bvlgari':'011 883 1325','Chanel':'011 709 9067','Montblanc':'011 666 2804','Ferragamo':'011 783 0026','Giorgio Armani':'011 326 7853','Jimmy Choo':'011 326 6658','Ermenegildo Zegna':'011 326 7767','Tod’s':'011 883 1163','Dolce & Gabbana':'011 326 7808','Truworths':'011 783 9002','Woolworths':'011 290 1011','Country Road':'011 290 2500','Mr Price':'011 784 3710','Kauai':'011 784 3868','Golden Rose':'010 226 9050','Starbucks':'010 746 3648','Checkers Hyper':'011 245 0800','Huawei':'086 086 1111','Häagen-Dazs':'010 883 7393','Walnut Grove':'011 783 6111','Second Story':'010 015 5075','Forever New':'011 883 4585','Factorie':'011 326 9966','Clicks Pharmacy':'011 883 7520','MAC':'010 593 8390','Skins Cosmetics':'011 883 1350','Sorbet':'079 440 3938','Kryolan':'064 697 2835','L’Occitane':'011 326 5433','Yuppiechef':'010 446 7711','Le Creuset':'011 784 0301','Mr Price Home':'011 784 8465','Loads of Living':'081 171 1416','Volpes':'010 730 0523','Poetry':'011 883 0071','Bally':'010 001 3609','Armani Emporium':'011 783 4410','Bogart Man':'073 096 7484','Nicci':'011 783 7661','Queenspark':'010 001 8424','Bras N Things':'011 883 1968','Foschini':'011 685 1405','Mango':'081 286 9513'};
+/* centre trading hours, from the centre's Trading Hours page (checked Dec 2026) */
+const CENTRE_TEL='011 217 6000',ADDR='83 Rivonia Road, Sandton';
+const WEEK=[['Monday – Thursday',[1,2,3,4],'09:00','19:00'],['Friday – Saturday',[5,6],'09:00','20:00'],['Sunday & public holidays',[0],'09:00','18:00']];
+const HOURS_OVR={'Eye.Max Optometrist':[['Monday – Saturday',[1,2,3,4,5,6],'09:00','20:00'],['Sunday & public holidays',[0],'09:00','18:00']]};
+const hoursOf=s=>HOURS_OVR[s.name]||WEEK;
+function jhbNow(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Johannesburg',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),g=t=>p.find(x=>x.type===t).value;return{d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(g('weekday')),m:(+g('hour')%24)*60+ +g('minute')}}
+const toM=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+function openState(s){const H=hoursOf(s),{d,m}=jhbNow(),row=x=>H.find(r=>r[1].includes(x)),r=row(d);
+  if(r&&m>=toM(r[2])&&m<toM(r[3]))return{open:true,txt:`Open now · closes ${r[3]}`};
+  if(r&&m<toM(r[2]))return{open:false,txt:`Closed · opens today at ${r[2]}`};
+  for(let i=1;i<=7;i++){const n=row((d+i)%7);if(n)return{open:false,txt:`Closed · opens ${i===1?'tomorrow':['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][(d+i)%7]} at ${n[2]}`}}return{open:false,txt:'Closed'}}
+const telHref=t=>'tel:+27'+t.replace(/\D/g,'').replace(/^0/,'');
+/* ---------- what's in store: typical ranges, not live stock ---------- */
+const RANGE={
+ 'Fashion':[['Women','dresses, tops, knitwear, jackets'],['Men','shirts, chinos, jeans, jackets'],['Shoes & accessories','sneakers, boots, bags, belts, sunglasses']],
+ 'Luxury':[['Leather goods','handbags, wallets, belts, small leather goods'],['Ready-to-wear','tailoring, dresses, knitwear'],['Accessories','sunglasses, scarves, fragrance, shoes']],
+ 'Jewellery & watches':[['Jewellery','rings, necklaces, earrings, bracelets'],['Watches','men’s and women’s watches, straps'],['Services','engraving, resizing, watch batteries, repairs']],
+ 'Sport':[['Footwear','running shoes, trainers, sneakers'],['Clothing','gym wear, tracksuits, shorts, jackets'],['Gear','bags, caps, socks, water bottles']],
+ 'Kids & toys':[['Toys','building sets, dolls, games, puzzles'],['Clothing','baby and kids clothes, school basics'],['Gifts','party gifts, plush toys, games']],
+ 'Food':[['Menu','meals, snacks, drinks'],['Takeaway','takeaway and quick bites']],
+ 'Tech':[['Phones','smartphones, contracts, SIM cards, prepaid'],['Accessories','chargers, cables, cases, screen protectors, earphones'],['Services','setup help, repairs, trade-ins']],
+ 'Home & gifts':[['Home','kitchenware, tableware, décor, bedding'],['Gifts','gift sets, candles, homeware gifts']],
+ 'Beauty & health':[['Beauty','skincare, makeup, fragrance'],['Health','vitamins, pharmacy, personal care'],['Services','treatments and consultations']],
+ 'Banking & services':[['Services','accounts, cards, cash and ATMs, foreign exchange, enquiries']]};
+const BRAND={
+ 'Woolworths':[['Clothing','women, men, kids, lingerie, school wear'],['Food','groceries, ready meals, bakery, wine, flowers'],['Beauty & home','skincare, makeup, bedding, towels']],
+ 'Edgars':[['Clothing','women, men, kids, denim'],['Beauty','fragrance, makeup, skincare counters'],['Home','bedding, towels, homeware']],
+ 'Mr Price':[['Clothing','affordable women, men and kids basics, denim'],['Shoes','sneakers, sandals, school shoes'],['Accessories','bags, jewellery, sunglasses']],
+ 'Ackermans':[['Kids & baby','baby clothes, kids clothing, school wear'],['Family','women and men basics, pyjamas']],
+ 'Jet':[['Family clothing','women, men, kids basics'],['Home','bedding, towels, homeware']],
+ 'Zara':[['Women','dresses, blazers, denim, knitwear'],['Men','suits, shirts, jeans, outerwear'],['Kids & shoes','kids clothing, shoes, bags']],
+ 'H&M':[['Fashion','women, men, kids, basics, denim'],['Accessories','jewellery, bags, socks, beauty']],
+ 'Levi’s':[['Denim','jeans, denim jackets, shorts'],['Tops','t-shirts, shirts, hoodies']],
+ 'Calvin Klein Jeans':[['Denim','jeans, denim jackets'],['Basics','t-shirts, underwear, hoodies']],
+ 'Bras N Things':[['Lingerie','bras, underwear, sleepwear, swimwear']],
+ 'Truworths':[['Fashion','women and men fashion, workwear, denim'],['Accessories','shoes, bags, jewellery']],
+ 'Foschini':[['Women','dresses, tops, jeans, workwear'],['Beauty','fragrance, makeup'],['Accessories','shoes, bags, jewellery']],
+ 'Country Road':[['Fashion','women, men, kids classics, linen, knitwear'],['Home','bedding, towels, homeware']],
+ 'Cotton On Kids':[['Kids','kids clothing, pyjamas, school basics, accessories']],
+ 'Nike':[['Footwear','running shoes, basketball shoes, sneakers'],['Clothing','training wear, tracksuits, hoodies'],['Gear','bags, socks, caps']],
+ 'adidas':[['Footwear','running shoes, sneakers, football boots'],['Clothing','tracksuits, training wear, jerseys'],['Gear','bags, socks, caps']],
+ 'Puma':[['Footwear','sneakers, running shoes, football boots'],['Clothing','training wear, tracksuits']],
+ 'New Balance':[['Footwear','running shoes, lifestyle sneakers'],['Clothing','running and training wear']],
+ 'Skechers':[['Footwear','comfort walking shoes, sneakers, kids shoes, slip-ons']],
+ 'Vans':[['Footwear','skate shoes, sneakers'],['Clothing','tees, hoodies, caps']],
+ 'Sportscene':[['Sneakers','sneakers from big sports brands'],['Streetwear','hoodies, tracksuits, caps']],
+ 'Sportsmans Warehouse':[['Running & gym','running shoes, gym gear, supplements'],['Outdoor','camping, cycling, hiking'],['Team sports','balls, rackets, boots']],
+ 'Cape Union Mart':[['Outdoor','hiking boots, jackets, backpacks, camping gear'],['Travel','luggage, travel accessories, water bottles']],
+ 'Salomon':[['Footwear','trail running shoes, hiking shoes'],['Outdoor','jackets, packs']],
+ 'Columbia':[['Outdoor','rain jackets, fleeces, hiking boots']],
+ 'Helly Hansen':[['Outdoor','rain jackets, sailing and ski wear']],
+ 'iStore':[['Apple products','iPhone, iPad, Mac, Apple Watch, AirPods'],['Accessories','chargers, cases, cables, screen protectors'],['Services','setup, trade-in, contracts']],
+ 'Samsung':[['Phones','Galaxy phones, tablets, watches, earbuds'],['Accessories','chargers, cases, screen protectors']],
+ 'Huawei':[['Devices','phones, tablets, smartwatches, earbuds, laptops']],
+ 'Xiaomi':[['Devices','phones, smart home, earbuds, scooters, smartwatches']],
+ 'Incredible Connection':[['Computers','laptops, desktops, monitors, printers'],['Gaming','consoles, games, headsets'],['Accessories','chargers, cables, storage, earphones, speakers']],
+ 'Vodacom Shop':[['Mobile','phones, contracts, SIM cards, prepaid, data'],['Accessories','chargers, cases, earphones']],
+ 'Vodacom 4U':[['Mobile','phones, contracts, SIM cards, prepaid, data'],['Accessories','chargers, cases, earphones']],
+ 'MTN Direct':[['Mobile','phones, contracts, SIM cards, prepaid, data'],['Accessories','chargers, cases']],
+ 'The Real Repair Co':[['Repairs','phone screen repairs, battery replacement, laptop repairs']],
+ 'Bang & Olufsen':[['Audio','speakers, headphones, televisions']],
+ 'Checkers Hyper':[['Groceries','fresh produce, meat, bakery, dairy, pantry'],['Household','cleaning, toiletries, small appliances, kitchenware'],['Other','liquor, baby, pet, stationery']],
+ 'Nespresso':[['Coffee','coffee capsules, coffee machines, milk frothers, cups']],
+ 'Starbucks':[['Drinks','coffee, lattes, frappuccinos, tea'],['Food','pastries, sandwiches']],
+ 'Mugg & Bean':[['Sit-down','breakfast, burgers, muffins, coffee']],
+ 'Kauai':[['Healthy','smoothies, wraps, bowls, juices']],
+ 'Häagen-Dazs':[['Dessert','ice cream, milkshakes, sundaes']],
+ 'Casa Das Natas':[['Bakery','pastéis de nata, pastries, coffee']],
+ 'Nando’s':[['Meals','peri-peri chicken, burgers, wraps, sides']],
+ 'McDonald’s':[['Meals','burgers, fries, chicken, ice cream, coffee']],
+ 'KFC':[['Meals','fried chicken, burgers, sides']],
+ 'Steers':[['Meals','flame-grilled burgers, chips, milkshakes']],
+ 'Debonairs Pizza':[['Meals','pizza, sides, drinks']],
+ 'Ocean Basket':[['Seafood','fish, calamari, sushi, platters']],
+ 'Fishaways':[['Seafood','fish and chips, calamari']],
+ 'Wimpy':[['Sit-down','breakfast, burgers, coffee, milkshakes']],
+ 'Exclusive Books':[['Books','fiction, non-fiction, kids books, cookbooks, magazines'],['Gifts','stationery, journals, gift cards']],
+ 'Yuppiechef':[['Kitchen','cookware, coffee gear, knives, appliances, baking']],
+ 'Le Creuset':[['Cookware','cast-iron pots, casseroles, stoneware, kettles']],
+ 'Chefs ’n Icers':[['Baking','baking tools, cake decorating, kitchenware']],
+ 'Carrol Boyes':[['Design','tableware, cutlery, gifts, décor']],
+ 'Mr Price Home':[['Home','bedding, towels, décor, kitchenware, candles']],
+ 'H&M Home':[['Home','bedding, cushions, décor, candles']],
+ '@Home':[['Home','bedding, towels, décor, kitchenware, gifts']],
+ 'Loads of Living':[['Home','kitchenware, cookware, tableware, small appliances']],
+ 'LEGO':[['Toys','LEGO sets, minifigures, gifts for kids and adults']],
+ 'Toy Kingdom':[['Toys','toys, games, dolls, cars, puzzles, outdoor play']],
+ 'Baby City':[['Baby','prams, car seats, nappies, baby clothes, feeding']],
+ 'Clicks Pharmacy':[['Pharmacy','prescriptions, vitamins, first aid'],['Beauty','makeup, skincare, fragrance, haircare'],['Other','baby care, small appliances, toiletries']],
+ 'Dis-Chem':[['Pharmacy','prescriptions, vitamins, supplements, clinic'],['Beauty','skincare, makeup, fragrance'],['Baby','nappies, formula, baby care']],
+ 'MAC':[['Makeup','lipstick, foundation, eyeshadow, brushes']],
+ 'Kryolan':[['Makeup','professional makeup, foundation, brushes']],
+ 'L’Occitane':[['Beauty','hand cream, skincare, fragrance, body care, gift sets']],
+ 'Dermalogica':[['Skincare','cleansers, serums, moisturisers, skin analysis']],
+ 'Sorbet':[['Salon','manicures, pedicures, facials, waxing, massages']],
+ 'Lovisa':[['Fashion jewellery','earrings, necklaces, rings, hair accessories, piercing']],
+ 'Pandora':[['Jewellery','charms, bracelets, rings, necklaces, earrings']],
+ 'American Swiss':[['Jewellery','rings, engagement rings, necklaces, earrings'],['Watches','fashion and sports watches']],
+ 'Daniel Wellington':[['Watches','minimalist watches, straps, bracelets']],
+ 'Breitling':[['Watches','luxury pilot and diving watches']],
+ 'Panerai':[['Watches','luxury Italian sports watches']],
+ 'Patek Philippe':[['Watches','luxury watches']],
+ 'Montblanc':[['Writing & leather','pens, notebooks, wallets, bags, watches']],
+ 'Cartier':[['Jewellery & watches','luxury jewellery, watches, leather goods, fragrance']],
+ 'Bvlgari':[['Jewellery & watches','luxury jewellery, watches, fragrance, leather goods']],
+ 'Louis Vuitton':[['Leather goods','handbags, luggage, wallets'],['Ready-to-wear','clothing, shoes, accessories']],
+ 'Jimmy Choo':[['Shoes','heels, sneakers, bags']],
+ 'Standard Bank':[['Banking','accounts, cards, ATM, foreign exchange, enquiries']],
+ 'Travelex':[['Foreign exchange','currency exchange, travel money cards']],
+ 'Master Currency':[['Foreign exchange','currency exchange, travel money cards']],
+ 'Lumina Optique':[['Eyewear','glasses, sunglasses, eye tests']],
+ 'The Optical Centre':[['Eyewear','glasses, sunglasses, contact lenses, eye tests']],
+ 'Torga Optical':[['Eyewear','glasses, sunglasses, eye tests']],
+ 'Visual Concepts':[['Eyewear','glasses, sunglasses, eye tests']],
+ 'Eye.Max Optometrist':[['Eyewear','glasses, sunglasses, eye tests']]};
+/* words people type, mapped to words in the ranges */
+const SYN={phone:'smartphones phones',cellphone:'phones',iphone:'iphone',laptop:'laptops',computer:'laptops',charger:'chargers',cable:'cables',headphones:'headphones earphones earbuds',earphones:'earphones earbuds',shoes:'shoes sneakers trainers running',sneakers:'sneakers',trainers:'trainers sneakers running shoes',running:'running',gym:'gym training',jeans:'jeans denim',denim:'denim jeans',dress:'dresses',suit:'suits tailoring',shirt:'shirts',jacket:'jackets',coat:'jackets outerwear',underwear:'underwear lingerie',bra:'bras lingerie',perfume:'fragrance',fragrance:'fragrance',makeup:'makeup',lipstick:'lipstick makeup',skincare:'skincare',cream:'skincare hand cream',vitamins:'vitamins',medicine:'pharmacy prescriptions',pharmacy:'pharmacy',toy:'toys',toys:'toys',lego:'lego',baby:'baby',pram:'prams',kids:'kids',book:'books',books:'books',gift:'gifts gift',present:'gifts gift',watch:'watches',watches:'watches',ring:'rings',engagement:'engagement rings',earrings:'earrings',necklace:'necklaces',jewellery:'jewellery',jewelry:'jewellery',sunglasses:'sunglasses',glasses:'glasses eyewear',eye:'eye tests',bag:'bags handbags',handbag:'handbags',luggage:'luggage',suitcase:'luggage',hiking:'hiking',camping:'camping',coffee:'coffee',lunch:'meals',food:'meals groceries',burger:'burgers',pizza:'pizza',chicken:'chicken',sushi:'sushi',fish:'fish seafood',icecream:'ice cream',dessert:'ice cream dessert pastries',smoothie:'smoothies',groceries:'groceries',grocery:'groceries',wine:'wine liquor',pot:'cookware pots',kitchen:'kitchenware cookware',cookware:'cookware',bedding:'bedding',towels:'towels',candle:'candles',decor:'décor',cash:'atm cash',atm:'atm',money:'foreign exchange atm',forex:'foreign exchange',currency:'currency',repair:'repairs',screen:'screen repairs screen protectors',sim:'sim cards',data:'data prepaid',contract:'contracts',console:'consoles gaming',gaming:'gaming',nails:'manicures',haircut:'hair salon',hair:'haircare hair',school:'school'};
+const QUICK=['Running shoes','Phone charger','Jeans','Perfume','Toys','Books','Coffee','Watch','Sunglasses','Groceries','Gift','Cash / ATM'];
+function rangeOf(s){return BRAND[s.name]&&BRAND[s.name].length?BRAND[s.name]:RANGE[s.cat]}
+const RTEXT={};SHOPS.forEach(s=>RTEXT[s.id]=(s.name+' '+s.cat+' '+rangeOf(s).map(([a,b])=>a+' '+b).join(' ')).toLowerCase());
+function suggest(q){const raw=q.toLowerCase().replace(/[^a-z0-9’'@& ]+/g,' ').split(/\s+/).filter(w=>w.length>1&&!['a','an','the','for','and','my','some','new','buy','to','of','i','want','need'].includes(w));if(!raw.length)return[];
+  const words=raw.map(w=>{const b=w.replace(/(es|s)$/,'');return[...new Set([w,b,...(SYN[w]||SYN[b]||'').split(' ').filter(Boolean)])]});
+  return SHOPS.map(s=>{const t=RTEXT[s.id],nm=s.name.toLowerCase();let sc=0,hit=0;words.forEach(ws=>{let best=0;ws.forEach((w,i)=>{if(nm.includes(w))best=Math.max(best,6);else if(new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(t))best=Math.max(best,i<2?3:2)});if(best)hit++;sc+=best});
+    sc+=hit===words.length?3:0;if(!BRAND[s.name])sc-=.5;return{s,sc}}).filter(x=>x.sc>2).sort((a,b)=>b.sc-a.sc||a.s.name.localeCompare(b.s.name)).slice(0,8).map(x=>x.s)}
+
+/* ---------- fastest multi-stop route ---------- */
+function sssp(a){const d=new Map([[a.k,0]]),done=new Set,all=Object.values(NODES);
+  while(true){let u=null,ud=Infinity;all.forEach(n=>{const v=d.get(n.k);if(v!=null&&!done.has(n.k)&&v<ud){u=n;ud=v}});if(!u)break;done.add(u.k);u.e.forEach(({n,w})=>{const nd=ud+w;if(!d.has(n.k)||nd<d.get(n.k))d.set(n.k,nd)})}return d}
+const pNode=id=>STARTS[id]?node(STARTS[id].floor,STARTS[id].p):node(shop(id).floor,shop(id).g.door);
+function bestOrder(from,ids,loop){const pts=[from,...ids],ns=pts.map(pNode),D=ns.map(n=>{const d=sssp(n);return ns.map(m=>d.get(m.k)??1e9)}),n=ids.length;
+  const cost=o=>{let c=0,p=0;o.forEach(i=>{c+=D[p][i];p=i});return c+(loop?D[p][0]:0)};let best=null,bc=Infinity;
+  if(n<=7){const idx=ids.map((_,i)=>i+1),perm=(a,k)=>{if(k===a.length){const c=cost(a);if(c<bc){bc=c;best=a.slice()}return}for(let i=k;i<a.length;i++){[a[k],a[i]]=[a[i],a[k]];perm(a,k+1);[a[k],a[i]]=[a[i],a[k]]}};perm(idx,0)}
+  else{let left=ids.map((_,i)=>i+1),p=0,o=[];while(left.length){left.sort((a,b)=>D[p][a]-D[p][b]);p=left.shift();o.push(p)}
+    let imp=true;while(imp){imp=false;for(let i=0;i<o.length-1;i++)for(let j=i+1;j<o.length;j++){const t=[...o.slice(0,i),...o.slice(i,j+1).reverse(),...o.slice(j+1)];if(cost(t)<cost(o)-1e-6){o=t;imp=true}}}best=o;bc=cost(o)}
+  const naive=cost(ids.map((_,i)=>i+1));return{order:best.map(i=>pts[i]),cost:bc,naive}}
+function planRoute(){const P=PLAN;if(!P.stops.length)return null;const{order,cost,naive}=bestOrder(S.from,P.stops,P.loop),seq=[S.from,...order,...(P.loop?[S.from]:[])];
+  let nodes=[],steps=[],m=0;const floors=new Set;
+  for(let i=1;i<seq.length;i++){const r=route(seq[i-1],seq[i]);if(!r)continue;const to=seq[i];
+    steps.push({hdr:STARTS[to]?`Back to the ${STARTS[to].name}`:`Stop ${i}: ${shop(to).name} (${shop(to).code}), ${fname(shop(to).floor)}`});steps.push(...r.steps);
+    nodes=nodes.concat(nodes.length?r.nodes.slice(1):r.nodes);m+=r.m;r.floors.forEach(f=>floors.add(f))}
+  return{nodes,m,steps,floors:[...floors],stops:order,loop:P.loop,saved:Math.max(0,Math.round((naive-cost)*M))}}
+
+/* ---------- UI ---------- */
+function onPick(id){S.sel=id;drawDetail();drawList();R3&&R3.select(id);try{history.replaceState(null,'','#'+id)}catch(e){}}
+function drawRoute(fit){const plan=S.mode==='plan'&&PLAN.stops.length;const r=plan?planRoute():S.to?route(S.from,S.to):null;const R=$('route');
+  if(r&&!plan)r.stops=[S.to];
+  if(R3){R3.setRoute(r);R3.select(S.sel)}
+  if(!r){R.innerHTML=`<div class="sum"><div class="big">Pick a shop</div><p>Tap a shop on the map or in the list, then tap Directions. Or plan several stops above.</p></div>`;return}
+  const li=x=>typeof x==='string'?`<li>${esc(x)}</li>`:x.hdr?`<li class="hdr">${esc(x.hdr)}</li>`:x.esc?`<li class="esc">${esc(x.esc)}</li>`:`<li class="fin">${esc(x.fin)}${x.sub?`<br><span>${esc(x.sub)}</span>`:''}</li>`;
+  const mins=Math.max(1,Math.round(r.m/78));
+  if(plan){const n=r.stops.length;R.innerHTML=`<div class="sum"><div class="big">${mins} min <small>walking · ${r.m} m · ${n} stop${n>1?'s':''}</small></div><p>Fastest order: ${r.stops.map((id,i)=>`${i+1}. ${esc(shop(id).name)}`).join(' → ')}${r.loop?' → back to start':''}.</p><p>With about 15 minutes in each shop, allow roughly ${Math.round((mins+n*15)/5)*5} minutes.${r.saved>=10?` This order saves about ${r.saved} m compared with the order you added them.`:''}</p></div><ol>${r.steps.map(li).join('')}</ol>`}
+  else{const s=shop(S.to);R.innerHTML=`<div class="sum"><div class="big">${mins} min <small>${r.m} m walk</small></div><p>To ${esc(s.name)}, shop ${esc(s.code)}, ${fname(s.floor)}</p></div><ol>${r.steps.map(li).join('')}</ol>`}
+  if(fit&&R3&&!R3.walking()){S.floor=r.floors.length===1?r.floors[0]:0;if(!S.floor)R3.allLevels();setFloorUI();R3.fitRoute()}}
+function setFloorUI(){$('floors').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===S.floor));R3&&R3.setFloor(S.floor)}
+function drawDetail(){
+  const D=$('detail');if(!S.sel){D.innerHTML='';return}
+  const s=shop(S.sel),o=liveOffers().filter(x=>x.shop===s.id),bt=betweenText(s),op=opposite(s);
+  D.innerHTML=`<div class="card"><span class="tag">${esc(s.cat)} · ${fname(s.floor)} · Shop ${esc(s.code)}</span><h2>${esc(s.name)}</h2>
+  <p class="meta">In ${esc(cor(s.corr).name)}${bt?', '+esc(bt):''}${op?`, opposite ${esc(op.name)}`:''}.</p>  <div class="hrs"><h4>Opening hours <span class="${openState(s).open?'opn':'cls'}">${openState(s).txt}</span></h4>${hoursOf(s).map(r=>`<div${r[1].includes(jhbNow().d)?' class="today"':''}><span>${r[0]}</span><b>${r[2]}–${r[3]}</b></div>`).join('')}<p class="meta" style="font-size:13px">${HOURS_OVR[s.name]?'Store’s own listed hours.':'Centre trading hours; some stores trade outside them'+(s.cat==='Food'?', and restaurants may stay open later':'')+'.'} Times in South African time.</p></div>
+  <div class="hrs"><h4>Contact</h4>${PHONE[s.name]?`<div><span>Store phone</span><a href="${telHref(PHONE[s.name])}"><b>${PHONE[s.name]}</b></a></div>`:`<div><span>Store phone</span><span>Not listed. Centre enquiries: <a href="${telHref(CENTRE_TEL)}">${CENTRE_TEL}</a></span></div>`}<div><span>Address</span><span>Shop ${esc(s.code)}, ${fname(s.floor)}, ${ADDR}</span></div><p class="meta" style="font-size:13px">From the centre’s online directory (December 2026). Numbers change, so check before relying on them.</p></div>
+  ${o.map(x=>`<p><span class="code">Offer</span> ${esc(x.title)}</p>`).join('')}
+  <div class="stock"><h4>What’s in store</h4>${rangeOf(s).map(([a,b])=>`<div><b>${esc(a)}</b><span>${b.split(', ').map(x=>`<span class="pill">${esc(x)}</span>`).join('')}</span></div>`).join('')}<p class="meta" style="font-size:13px">Typical range for this kind of store, not live stock.</p></div>
+  <div class="row"><button class="btn" id="go">Directions</button><button class="btn ghost" id="addv" aria-pressed="${PLAN.stops.includes(s.id)}">${PLAN.stops.includes(s.id)?'In my visit ✓':'Add to my visit'}</button><button class="btn ghost" id="show">Show on map</button><button class="btn ghost" id="close">Close</button></div></div>`;
+  $('addv').onclick=()=>{togStop(s.id);drawDetail()};
+  $('go').onclick=()=>{S.mode='single';S.to=s.id;drawRoute(true);$('mapsec').scrollIntoView({behavior:'smooth'})};
+  $('show').onclick=()=>{S.floor=s.floor;setFloorUI();R3&&R3.focusShop(s.id);$('mapsec').scrollIntoView({behavior:'smooth'})};
+  $('close').onclick=()=>{S.sel=null;drawDetail();drawList();R3&&R3.select(null)};
+}
+function match(s){const q=S.q.trim().toLowerCase();return(S.cat==='All'||s.cat===S.cat)&&(!q||[s.name,s.cat,s.code,fname(s.floor)].join(' ').toLowerCase().includes(q)||OFFERS.some(o=>o.shop===s.id&&o.title.toLowerCase().includes(q)))}
+function drawList(){
+  $('tShops').setAttribute('aria-pressed',S.tab==='shops');$('tOffers').setAttribute('aria-pressed',S.tab==='offers');
+  const lo=liveOffers();$('tOffers').textContent=`Offers (${lo.length})`;$('tShops').textContent=`Shops (${SHOPS.length})`;
+  const chips=S.tab==='shops'?CATS.map(c=>c[0]):['All','Saved'];
+  const cur=S.tab==='shops'?S.cat:(S.onlySaved?'Saved':'All');
+  $('chips').innerHTML=chips.map(c=>`<button data-c="${esc(c)}" aria-pressed="${c===cur}">${esc(c)}${c==='Saved'?` (${saved.length})`:''}</button>`).join('');
+  const L=$('list');
+  if(S.tab==='shops'){
+    const xs=SHOPS.filter(match).sort((a,b)=>a.name.localeCompare(b.name));
+    L.innerHTML=xs.length?xs.map(s=>`<li><button class="item${s.id===S.sel?' sel':''}" data-id="${s.id}"><span class="sw" style="background:${ccol(s.cat)}"></span><span style="flex:1"><b>${esc(s.name)}</b><span>Shop ${esc(s.code)} · ${fname(s.floor)}</span></span>${lo.some(o=>o.shop===s.id)?'<span class="tag">Offer</span>':''}</button></li>`).join(''):`<li class="empty">No shops match “${esc(S.q)}”.</li>`;
+  }else{
+    const q=S.q.trim().toLowerCase();
+    const xs=lo.filter(o=>(!S.onlySaved||saved.includes(o.id))&&(!q||(o.title+' '+shop(o.shop).name).toLowerCase().includes(q))).sort((a,b)=>daysLeft(a)-daysLeft(b));
+    L.innerHTML=xs.length?xs.map(o=>{const s=shop(o.shop),d=daysLeft(o),sv=saved.includes(o.id);return`<li class="off"><span class="tag">${esc(s.name)} · Shop ${esc(s.code)}</span><h3>${esc(o.title)}</h3><p>${esc(o.detail)}</p>
+    <p class="ends${d<=7?' soon':''}">${d===0?'Ends today':d===1?'Ends tomorrow':`Ends ${parseD(o.ends).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${d} days left`}${o.code?` · <span class="code">${esc(o.code)}</span>`:''}</p>
+    <div class="row"><button class="btn sm" data-go="${s.id}">Take me there</button><button class="btn ghost sm" data-save="${o.id}" aria-pressed="${sv}">${sv?'Saved':'Save'}</button></div></li>`}).join(''):`<li class="empty">${S.onlySaved?'No saved offers yet. Tap Save on an offer to keep it here.':'No offers match.'}</li>`;
+  }
+}
+$('floors').innerHTML=[{n:0,name:'All levels'},...FLOORS].map(f=>`<button data-n="${f.n}" aria-pressed="false">${f.name}</button>`).join('');
+$('floors').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.floor=+b.dataset.n;if(!S.floor&&R3)R3.allLevels();setFloorUI();R3&&R3.viewFloor(S.floor)};
+$('from').innerHTML=`<optgroup label="Entrances">${Object.entries(STARTS).map(([k,v])=>`<option value="${k}">${esc(v.name)} (${fname(v.floor)})</option>`).join('')}</optgroup><optgroup label="Shops">${[...SHOPS].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${s.id}">${esc(s.name)} (${esc(s.code)})</option>`).join('')}</optgroup>`;
+$('from').value=S.from;
+$('from').onchange=e=>{S.from=e.target.value;drawRoute(!!S.to||S.mode==='plan')};
+$('clear').onclick=()=>{S.to=null;S.mode='single';drawRoute(false)};
+/* plan your visit */
+let PLAN={stops:[],loop:false};try{const v=JSON.parse(localStorage.getItem('sandton-demo-plan')||'null');if(v&&Array.isArray(v.stops))PLAN={stops:v.stops.filter(shop),loop:!!v.loop}}catch(e){}
+const savePlan=()=>{try{localStorage.setItem('sandton-demo-plan',JSON.stringify(PLAN))}catch(e){}};
+let pLast='';
+function togStop(id){PLAN.stops=PLAN.stops.includes(id)?PLAN.stops.filter(x=>x!==id):[...PLAN.stops,id];savePlan();drawPlan();if(S.mode==='plan')drawRoute(false)}
+function drawPlan(){const q=pLast,xs=q?suggest(q):[];
+  $('pchips').innerHTML=QUICK.map(c=>`<button data-q="${esc(c)}" aria-pressed="${c===q}">${esc(c)}</button>`).join('');
+  $('psug').innerHTML=!q?`<h3>Suggestions</h3><p class="pnote" style="margin:0">Type what you want or tap an idea above. We match it against each store’s typical range.</p>`:`<h3>Shops for “${esc(q)}”</h3>`+(xs.length?xs.map(s=>{const r=rangeOf(s),why=r.map(x=>x[1]).join(', ').split(', ').slice(0,4).join(', ');const on=PLAN.stops.includes(s.id);return`<div class="sug"><span class="sw" style="background:${ccol(s.cat)}"></span><span style="flex:1"><b>${esc(s.name)}</b><small>${fname(s.floor)} · Shop ${esc(s.code)} · ${esc(why)}</small></span><button class="addb" data-add="${s.id}" aria-pressed="${on}">${on?'Added ✓':'Add'}</button></div>`}).join(''):`<p class="pnote">No shop clearly matches. Try a simpler word, like “shoes” or “phone”.</p>`);
+  $('pstops').innerHTML=PLAN.stops.length?PLAN.stops.map(id=>{const s=shop(id);return`<li><span><b>${esc(s.name)}</b> <small>${fname(s.floor)} · ${esc(s.code)}</small></span><button class="xb" data-rm="${id}" aria-label="Remove ${esc(s.name)}">×</button></li>`}).join(''):`<li style="background:none;padding:0" class="pnote">No stops yet. Add shops from the suggestions or from a shop’s card.</li>`;
+  $('ploop').checked=PLAN.loop;$('pbuild').disabled=!PLAN.stops.length;$('pbuild').style.opacity=PLAN.stops.length?1:.5}
+function pSearch(q){pLast=q.trim();$('pq').value=pLast;drawPlan()}
+$('pgo').onclick=()=>pSearch($('pq').value);
+$('pq').onkeydown=e=>{if(e.key==='Enter')pSearch($('pq').value)};
+$('pchips').onclick=e=>{const b=e.target.closest('button');if(b)pSearch(b.dataset.q==='Cash / ATM'?'cash atm':b.dataset.q)};
+$('psug').onclick=e=>{const b=e.target.closest('[data-add]');if(b)togStop(b.dataset.add)};
+$('pstops').onclick=e=>{const b=e.target.closest('[data-rm]');if(b)togStop(b.dataset.rm)};
+$('ploop').onchange=e=>{PLAN.loop=e.target.checked;savePlan();if(S.mode==='plan')drawRoute(true)};
+$('pclear').onclick=()=>{PLAN.stops=[];savePlan();drawPlan();if(S.mode==='plan'){S.mode='single';drawRoute(false)}};
+$('pbuild').onclick=()=>{if(!PLAN.stops.length)return;S.mode='plan';drawRoute(true);$('mapsec').scrollIntoView({behavior:'smooth'})};
+drawPlan();
+$('tShops').onclick=()=>{S.tab='shops';drawList()};$('tOffers').onclick=()=>{S.tab='offers';drawList()};
+let qT=0;$('q').oninput=e=>{S.q=e.target.value;drawList();clearTimeout(qT);qT=setTimeout(searchMap,250)};
+function searchMap(){const q=S.q.trim();const ids=q?SHOPS.filter(match).map(s=>s.id):[];R3&&R3.flash(ids);
+  const per={};ids.forEach(id=>{const f=shop(id).floor;per[f]=(per[f]||0)+1});
+  $('floors').querySelectorAll('button').forEach(b=>{const n=+b.dataset.n,name=n?fname(n):'All levels',c=n?per[n]:ids.length;b.textContent=q&&c?`${name} (${c})`:name});
+  if(!ids.length||!R3||R3.walking())return;const fs=Object.keys(per).map(Number);
+  if(ids.length===1){S.floor=fs[0];setFloorUI();R3.focusShop(ids[0])}else if(fs.length===1){S.floor=fs[0];setFloorUI();R3.viewFloor(fs[0])}else{S.floor=0;R3.allLevels();setFloorUI();R3.viewFloor(0)}}
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;if(S.tab==='shops')S.cat=c;else S.onlySaved=c==='Saved';drawList();if(S.q.trim())searchMap()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.id){onPick(b.dataset.id);const s=shop(b.dataset.id);S.floor=s.floor;setFloorUI();R3&&R3.focusShop(s.id)}
+  else if(b.dataset.go){S.mode='single';S.sel=b.dataset.go;S.to=b.dataset.go;drawDetail();drawList();drawRoute(true);$('mapsec').scrollIntoView({behavior:'smooth'})}
+  else if(b.dataset.save){const id=b.dataset.save;saved=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];try{localStorage.setItem('sandton-demo-saved2',JSON.stringify(saved))}catch(e){}drawList()}};
+$('vIn').onclick=()=>R3&&R3.zoom(.7);$('vOut').onclick=()=>R3&&R3.zoom(1.4);$('vTop').onclick=()=>R3&&R3.top();$('v3d').onclick=()=>R3&&R3.angled();$('vFit').onclick=()=>{if(R3){if(R3.walking())R3.walk(false);R3.fitRoute()}};$('vWalk').onclick=()=>R3&&R3.walk(!R3.walking());$('wExit').onclick=()=>R3&&R3.walk(false);$('wRoute').onclick=()=>R3&&R3.walkRoute();
+function fromHash(){const h=decodeURIComponent(location.hash.slice(1));if(h==='offers')S.tab='offers';else if(shop(h)){S.sel=h;S.to=h}drawDetail();drawList();drawRoute(true)}
+addEventListener('hashchange',fromHash);
+setFloorUI();fromHash();
+Promise.race([document.fonts?document.fonts.ready:0,new Promise(r=>setTimeout(r,1500))]).then(()=>{try{if(!window.THREE||!THREE.OrbitControls)throw new Error('3D library did not load');R3=init3D();$('load').remove();setFloorUI();drawRoute(true);if(S.sel)R3.select(S.sel)}catch(e){console.error(e);$('load').textContent='The 3D map could not start in this browser ('+e.message+'). Directions and the shop list still work.'}});
+}
+</script>
+</body>
+</html>

@@ -84,3 +84,7 @@ The scripts in `tools/` rebuild the file: `fetch_overture_buildings.py` and `fet
 ## 360° tour
 
 `tour/` is a photoreal 360° walkthrough: 56 panoramas rendered in Blender (Cycles), 3072 × 1536 each, viewed with three.js. Drag to look around, tap the floor arrows to move, ride the escalators between levels, or search a shop and choose "Walk me there". The building, fit-outs and lighting are a generic reconstruction, not photos of the real mall. Each panorama is stored as a small script (`tour/pano/vNN.js`) so the tour also works when opened straight from disk.
+
+## 3D map
+
+`3d-map.html` is a second, stand-alone 3D map with all 159 shops: a first-person walk mode (Shift to sprint, walk onto an escalator or press U/J to change level), search that flashes the shop on the map, shop cards with typical ranges, trading hours and phone numbers, and a "Plan your visit" planner that orders your stops into the quickest route. It links to the 360° tour.
