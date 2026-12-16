@@ -88,3 +88,5 @@ The scripts in `tools/` rebuild the file: `fetch_overture_buildings.py` and `fet
 ## 3D map
 
 `3d-map.html` is a second, stand-alone 3D map with all 159 shops: a first-person walk mode (Shift to sprint, walk onto an escalator or press U/J to change level), search that flashes the shop on the map, shop cards with typical ranges, trading hours and phone numbers, and a "Plan your visit" planner that orders your stops into the quickest route. It links to the 360° tour.
+
+A **Show** bar above the map hides or shows each panel (Plan your visit, Directions, Shops & offers), or everything at once with **Map only**. The choice is remembered on that device. A shop card you open still appears while the shop list is hidden.

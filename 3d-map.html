@@ -125,6 +125,16 @@ ol li.esc,ol li.fin{font-weight:600}ol li span{font-weight:400;color:var(--mute)
 .stock div{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .stock b{font-size:14px;min-width:110px}
 .pill{display:inline-block;background:var(--panel);border-radius:12px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+#panels{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+#panels span{font-size:14px;color:var(--muted,#6b6f7a);margin-right:2px}
+#panels button{border:1px solid var(--line);background:var(--bg);border-radius:999px;height:36px;padding:0 14px;font:600 14px Inter,sans-serif;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#panels button::before{content:'';width:9px;height:9px;border-radius:50%;background:#ff5a36}
+#panels button[aria-pressed=false]{opacity:.6}
+#panels button[aria-pressed=false]::before{background:none;border:2px solid currentColor;width:5px;height:5px}
+.plan[hidden],.route[hidden]{display:none}
+#side.lhide .tabs,#side.lhide #chips,#side.lhide #list{display:none}
+#side.lhide:has(#detail:empty){display:none}
+.lower.one{grid-template-columns:minmax(0,1fr)}
 ol li.hdr{list-style:none;margin:10px 0 2px -22px;font-family:Outfit,sans-serif;font-weight:700;font-size:18px}
 </style>
 </head>
@@ -134,6 +144,7 @@ ol li.hdr{list-style:none;margin:10px 0 2px -22px;font-family:Outfit,sans-serif;
   <input id="q" type="search" placeholder="Search shops, food, shop numbers" aria-label="Search shops">
 </div></header>
 <main>
+  <div id="panels" role="group" aria-label="Show or hide panels"><span>Show:</span><button data-p="plan" aria-pressed="true">Plan your visit</button><button data-p="route" aria-pressed="true">Directions</button><button data-p="side" aria-pressed="true">Shops &amp; offers</button><button data-p="all" style="border-style:dashed">Map only</button></div>
   <section class="plan" id="plan" aria-label="Plan your visit">
     <div><h2>Plan your visit</h2><p class="sub">Say what you want to buy. Add the shops you like and we work out the quickest order to visit them.</p></div>
     <div class="prow"><input id="pq" type="search" placeholder="What do you want to buy? e.g. running shoes, phone charger" aria-label="What do you want to buy"><button class="btn" id="pgo">Suggest shops</button></div>
@@ -237,6 +248,14 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let saved=[];try{saved=JSON.parse(localStorage.getItem('sandton-demo-saved2')||'[]')}catch(e){}
 const S={mode:'single',floor:3,from:'rivonia',to:'cartier-u13',sel:'cartier-u13',tab:'shops',cat:'All',q:'',onlySaved:false};
 const $=id=>document.getElementById(id);
+const PANELS={plan:true,route:true,side:true};try{Object.assign(PANELS,JSON.parse(localStorage.getItem('concourse-panels')||'{}'))}catch(e){}
+function applyPanels(){$('plan').hidden=!PANELS.plan;$('route').hidden=!PANELS.route;$('side').classList.toggle('lhide',!PANELS.side);
+  document.querySelector('.lower').classList.toggle('one',!PANELS.route||!PANELS.side);
+  document.querySelectorAll('#panels button[data-p]').forEach(b=>{const k=b.dataset.p;if(k==='all'){b.textContent=(PANELS.plan||PANELS.route||PANELS.side)?'Map only':'Show all';return}b.setAttribute('aria-pressed',PANELS[k])});
+  try{localStorage.setItem('concourse-panels',JSON.stringify(PANELS))}catch(e){}window.dispatchEvent(new Event('resize'))}
+document.addEventListener('click',e=>{const b=e.target.closest('#panels button[data-p]');if(!b)return;const k=b.dataset.p;
+  if(k==='all'){const v=!(PANELS.plan||PANELS.route||PANELS.side);PANELS.plan=PANELS.route=PANELS.side=v}else PANELS[k]=!PANELS[k];applyPanels()});
+document.addEventListener('DOMContentLoaded',applyPanels);if(document.readyState!=='loading')setTimeout(applyPanels);
 
 /* walking graph */
 const NODES={};const nk=(f,p)=>f+':'+p[0]+','+p[1];
@@ -510,7 +529,7 @@ function init3D(){
   function frame(t){const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
     if(W.on)walkFrame(dt);else{if(fly){cam.position.lerp(fly.p,.08);ctl.target.lerp(fly.t,.08);if(cam.position.distanceTo(fly.p)<2)fly=null}
     ctl.update()}
-    if(curve&&!still&&!W.on){tw=(tw+dt*260/curveLen)%1;walker.position.copy(curve.getPointAt(tw));walker.position.y+=4;pin.position.y+=Math.sin(t/300)*.25}
+    if(curve&&!still&&!W.on){tw=(tw+Math.max(0,dt)*260/(curveLen||1))%1;if(!(tw>=0))tw=0;walker.position.copy(curve.getPointAt(tw));walker.position.y+=4;pin.position.y+=Math.sin(t/300)*.25}
     if(flashSet.size){const k=still?.6:.5+.5*Math.sin(t/170);flashSet.forEach(id=>{const h=HL[id];if(h){h.m.material.opacity=.1+.35*k;h.m.scale.y=1+.12*k}})}
     renderer.render(scene,cam);requestAnimationFrame(frame)}
   requestAnimationFrame(frame);
